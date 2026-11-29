@@ -89,6 +89,18 @@ run that produced the screenshots is stored in [`evidence/`](evidence/).
   the original sRGB pixels with **max error 1–2/255**; skcms agrees with
   lcms (PIL) on the extracted ICC bytes to **0–1/255**; PQ/HLG HDR files
   are byte-identical to the conversion-off run (by design).
+- **In-game formats (v1.3.0b):** the platformer's OWN sprites were
+  converted — player → `robot.jxl` (lossless), coins → `coin.avif`
+  (≤2/255), bullets → `bullet.qoi` (lossless), a level tree →
+  `tree_1.heic` (lossless) — with 6 scene references repointed. The game
+  then plays via MCP with real input (walk/jump/shoot, freeze/step):
+  `screenshots/17…22_ingame_*.png`. Runtime terminal output and the editor
+  log were scanned for errors: only the known environment noise
+  (ALSA/V-Sync), zero addon-related lines. See
+  [`TEST_REPORT_es.md`](TEST_REPORT_es.md) §8 — including the harness bug
+  this round uncovered (physical vs logical keycode in `runtime_input`;
+  earlier rounds' platforming input never actually reached the player;
+  fixed in the local Godot-MCP fork).
 - The addon coexists with a full real game: the platformer runs normally with
   the extension loaded (see `screenshots/10…11_juego_real_plataformeo*.png`
   and `16_v130_juego_real.png`).

@@ -1,6 +1,6 @@
 [gd_scene format=3 uid="uid://d2pdvyuf6adk2"]
 
-[ext_resource type="Texture2D" uid="uid://dh5f4544n38df" path="res://player/bullet.webp" id="1"]
+[ext_resource type="Texture2D" path="res://player/bullet.qoi" id="1"]
 [ext_resource type="Script" uid="uid://jqrff54gx4kd" path="res://player/bullet.gd" id="2"]
 
 [sub_resource type="CanvasItemMaterial" id="1"]

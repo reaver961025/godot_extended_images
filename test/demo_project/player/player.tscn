@@ -4,7 +4,7 @@
 [ext_resource type="AudioStream" uid="uid://c1i84mve6y67g" path="res://player/jump.wav" id="5"]
 [ext_resource type="AudioStream" uid="uid://dyndjiyryu7x" path="res://player/shoot.wav" id="6"]
 [ext_resource type="Script" uid="uid://cowcsy273d12" path="res://player/gun.gd" id="8"]
-[ext_resource type="Texture2D" uid="uid://iv1n4s17uj55" path="res://player/robot.webp" id="9"]
+[ext_resource type="Texture2D" path="res://player/robot.jxl" id="9"]
 
 [sub_resource type="Animation" id="1"]
 resource_name = "crouch"

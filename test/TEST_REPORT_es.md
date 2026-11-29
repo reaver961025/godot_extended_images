@@ -95,17 +95,24 @@ Fases ejecutadas (18/18 OK en el flujo principal + 3 sesiones de apoyo):
 
 ## 6. Contenido de esta carpeta (`test/`)
 
-- `screenshots/01…11_*.png` — evidencia visual (editor, galería por páginas,
-  animaciones, freeze/step, juego real jugando)
-- `evidence/gallery_report.json` — reporte estructurado que el juego escribió
-  en vivo durante la ejecución
-- `evidence/mcp_sessions.log` — tráfico completo JSON-RPC cliente↔servidor MCP
+- `screenshots/01…22_*.png` — evidencia visual (editor, galería por páginas,
+  animaciones, freeze/step, juego real jugando, y los sprites del juego en
+  los 4 formatos andando/saltando/disparando)
+- `evidence/gallery_report.json`, `gallery_report_v130.json` — reportes
+  estructurados que el juego escribió en vivo durante las ejecuciones
+- `evidence/mcp_sessions.log`, `mcp_sessions_v130.log`,
+  `mcp_flow_v130.log`, `mcp_flow_gamefmt_run2.log`,
+  `monitor_output_ingame_run2.txt` — tráfico MCP, logs de los flujos y
+  salida de terminal del juego con el escaneo de errores
 - `demo_project/` — el proyecto de test completo (demo oficial de Godot +
-  addon activado + galería; binarios del addon via `install_addon_binary.sh`)
+  addon activado + galería; sprites del juego convertidos a
+  AVIF/JXL/HEIC/QOI; binarios del addon via `install_addon_binary.sh`)
 - `scripts/` — automatización reproducible: `mcp_client.py` (cliente MCP
-  stdio), `mcp_flow.py` (flujo end-to-end de 18 pasos), `mcp_flow_gameplay.py`
-  (capturas de documentación), `fetch_test_images.sh` + `make_real_jxl.py`
-  (regenerar el material de imagen)
+  stdio), `mcp_flow.py` (flujo end-to-end de 18 pasos),
+  `mcp_flow_gameplay_formats.py` (gameplay real con los 4 formatos +
+  escaneo de terminal), `bullet_frozen_capture.py` (captura determinista
+  de la bala), `fetch_test_images.sh` + `make_real_jxl.py` (regenerar el
+  material de imagen)
 
 Todo lo de terceros incluido aquí (demo MIT, plugin Godot-MCP AGPL-3.0,
 imágenes de los repos de referencia) está documentado en
@@ -180,3 +187,78 @@ mcp_flow_v130.log` y `evidence/mcp_sessions_v130.log`.
   de libjxl (pillow-jxl no embebe ICC al guardar).
 - `scripts/make_color_test_assets.py` — genera los dos JXL wide-gamut.
 - `scripts/check_color_results.py` — el comparador de la tabla 7.2.
+
+## 8. Ronda v1.3.0b — los sprites del juego en los 4 formatos (in-game)
+
+Fecha: 29-11-2026. La ronda v1.3.0 (§7) validó los 4 formatos en la galería
+del proyecto y el juego corriendo con el addon cargado; esta ronda va más
+allá: **los sprites propios del platformer** se convirtieron a los 4
+formatos y el juego juega con ellos.
+
+### 8.1 Qué se cambió en el juego
+
+| Sprite original | Formato nuevo | Fidelidad de la conversión |
+|---|---|---|
+| `player/robot.webp` (jugador) | `player/robot.jxl` | lossless, diff = 0 |
+| `level/coin.webp` (monedas + HUD) | `level/coin.avif` | q=100 4:4:4, diff ≤ 2/255 |
+| `player/bullet.webp` (balas, jugador y enemigos) | `player/bullet.qoi` | lossless, diff = 0 |
+| `level/props/tree_1.webp` (decorado del nivel) | `level/props/tree_1.heic` | HEIC lossless, diff ≤ 1/255 |
+
+6 referencias `[ext_resource type="Texture2D"]` re-apuntadas en 5 escenas
+(`player.tscn`, `coin.tscn`, `coins_counter.tscn`, `bullet.tscn`,
+`enemy.tscn`, `level.tscn`), quitando el `uid` de las líneas cambiadas
+para que resuelvan por ruta. Los `.webp` originales permanecen (otras
+escenas siguen usándolos). Dimensiones idénticas → las regiones de
+sprite-sheet siguen válidas.
+
+### 8.2 Resultado del gameplay vía MCP (13/13 pasos)
+
+Editor real + `run_project` (main scene = `game_singleplayer.tscn`) e
+input inyectado por MCP: caminar (D), saltar (W), disparar (Espacio),
+freeze/step/resume. Capturas: `screenshots/17…22_ingame_*.png` — el robot
+JXL corre y salta por el nivel con árboles HEIC, dispara la bala QOI
+(visible como disco cian en `19_ingame_bala_qoi_disparada.png`) hacia las
+monedas AVIF, y avanza por la pendiente derecha pasando enemigos.
+
+### 8.3 Lectura de la salida de la terminal (lo que pide esta ronda)
+
+`monitor_output` del runtime + `godot.log` del editor, escaneados con
+patrones de error (`ERROR|WARNING|SCRIPT ERROR|Parse Error|Failed|undefined|
+dlopen|extended_images|Cannot…`): 28 líneas analizadas por ejecución. Los
+13 patrones detectados son **ruido de entorno ya conocido de las rondas
+anteriores** (ALSA sin tarjeta de sonido → driver de audio dummy, V-Sync
+del driver GL por software). **Cero errores del addon, de las texturas en
+los 4 formatos nuevos, o de GDScript** — el juego cargó, jugó, disparó y
+recogió monedas sin una sola línea relacionada con `extended_images`.
+
+Evidencia: `evidence/mcp_flow_gamefmt_run2.log` (escaneo incluido) y
+`evidence/monitor_output_ingame_run2.txt` (salida completa del runtime).
+
+### 8.4 Hallazgo: bug del harness de test (no del addon)
+
+La primera ejecución de esta ronda mostró al robot **sin moverse** pese a
+los pasos de input OK: el bridge de Godot-MCP inyectaba
+`InputEventKey.keycode` (lógico), pero esta demo bindea sus acciones con
+`physical_keycode` (el default de Godot para WASD), así que el evento
+nunca hacia match. **Significa que el input "plataformeo" de las rondas
+v1.2.x/v1.3.0 tampoco movió realmente al jugador** — el resto de la
+evidencia de esas rondas (renderizado, animaciones, freeze/step,
+monitor_output) sigue siendo válida, pero la interacción real de gameplay
+solo quedó demostrada en esta ronda.
+
+Fix aplicado al fork local del servidor (parcheado en
+`repo/Godot-MCP`, AGPL, no incluido en este repo): `runtime_input`
+acepta ahora `physical_keycode` y el bridge lo copia al evento. Los
+flujos (`mcp_flow_gameplay_formats.py`, `bullet_frozen_capture.py`) lo
+usan. Cualquiera que replique el test con el server upstream sin parchear
+debe saberlo.
+
+### 8.5 Scripts de esta ronda
+
+- `scripts/convert_game_sprites.py` — conversión + verificación pixel de
+  los 4 sprites (pillow-avif / pillow-heif / pillow-jxl / qoiconv).
+- `scripts/repoint_game_scenes.py` — re-apunta las 5 escenas.
+- `test/scripts/mcp_flow_gameplay_formats.py` — el flujo completo con
+  escaneo de terminal integrado.
+- `test/scripts/bullet_frozen_capture.py` — captura determinista de la
+  bala (freeze + step).

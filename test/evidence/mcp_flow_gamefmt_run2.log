@@ -1,0 +1,92 @@
+
+=== A1 initialize ===
+{'name': 'godot-mcp', 'version': '1.12.18'}
+
+=== B1 launch_editor ===
+{'isError': False, 'text': 'Godot editor launched. PID: 21095\nCommand: /home/z/my-project/tools/Godot_v4.7.2-stable_linux.x86_64 --path /home/z/my-project/godot_test_project -e'}
+
+=== B2 editor bridge ===
+Res: res:// | User: /home/z/.local/share/godot/app_userdata/Platformer 2D
+
+=== B3 editor screenshot ===
+Screenshot saved: user://gamefmt_editor.png
+
+=== G1 run_project (juego real, sprites en 4 formatos) ===
+Godot project running. PID: 21620
+Command: /home/z/my-project/tools/Godot_v4.7.2-stable_linux.x86_64 --path /home/z/my-project/godot_test_project --resolution 1600x960
+Window: 1600x960
+
+=== G2 runtime_get_tree (árbol vivo del juego) ===
+Running scene: Game (489 nodes)
+
+Game [Node]  (/root/Game)
+  Level [Node2D]  pos=(0.0, 0.0)  (/root/Game/Level)
+    TileMapLayer [TileMapLayer]  pos=(0.0, 0.0)  (/root/Game/Level/TileMapLayer)
+    Grass [Node]  (/root/Game/Level/Grass)
+      g1 [Sprite2D]  pos=(173.0, 636.0)  (/root/Game/Level/Grass/g1)
+      g58 [Sprite2D]  pos=(375.0, 642.0)  (/root/Game/Level/Grass/g58)
+      g63 [Sprite2D]  pos=(434.0, 641.0)  (/root/Game/Level/Grass/g63)
+      g65 [Sprite2D]  pos=(480.0, 642.0)  (/root/Game/Level/Grass/g65)
+      g60 [Sprite2D]  pos=(413.0, 640.0)  (/root/Game/Level/Grass/g60)
+      g23 [Sprite2D]  pos=(-44.0, 640.0)  (/root/Game/Level/Grass/g23)
+      g13 [Sprite2D]  pos=(252.0, 641.0)  (/root/Game/Level/Grass/g13)
+      g41 [Sprite2D]  pos=(549.0, 641.0)  (/root/Game/Level/Grass/g41)
+      g48 [Sprite2D]  pos=(740.0, 641.0)  (/root/Game/Level/Grass/g48)
+      g55 [Sprite2D]  pos=(
+
+=== G3 caminar + screenshot (JXL robot / HEIC trees) ===
+Screenshot of running game saved: user://gamefmt_walk.png
+
+=== G4 saltar + screenshot ===
+Screenshot of running game saved: user://gamefmt_jump.png
+
+=== G5 disparar (bala QOI) + screenshot ===
+Screenshot of running game saved: user://gamefmt_bullet.png
+
+=== G6 avanzar + screenshot (moneda AVIF / UI) ===
+Screenshot of running game saved: user://gamefmt_coin.png
+
+=== G7 freeze/step + screenshot + resume ===
+Screenshot of running game saved: user://gamefmt_stepped.png
+
+=== G8 monitor_output + escaneo de errores ===
+[scan runtime monitor_output] 19 líneas de terminal, 10 con patrones:
+   L3: WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+   L6: ALSA lib confmisc.c:855:(parse_card) cannot find card '0'
+   L7: ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_card_inum returned error: No such file or directory
+   L8: ALSA lib confmisc.c:422:(snd_func_concat) error evaluating strings
+   L9: ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_concat returned error: No such file or directory
+   L10: ALSA lib confmisc.c:1342:(snd_func_refer) error evaluating name
+   L11: ALSA lib conf.c:5205:(_snd_config_evaluate) function snd_func_refer returned error: No such file or directory
+   L12: ALSA lib conf.c:5728:(snd_config_expand) Evaluate error: No such file or directory
+   L14: ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   L16: WARNING: All audio drivers failed, falling back to the dummy driver.
+19 líneas totales, 10 con patrones (guardado en /tmp/monitor_output_gamefmt.txt)
+
+=== G9 stop_project ===
+All running Godot processes stopped.
+
+=== G10 escaneo del log del editor (godot.log) ===
+[scan editor godot.log] 9 líneas de terminal, 3 con patrones:
+   L1: WARNING: Could not set V-Sync mode, as changing V-Sync mode is not supported by the graphics driver.
+   L4: ERROR: Condition "status < 0" is true. Returning: ERR_CANT_OPEN
+   L6: WARNING: All audio drivers failed, falling back to the dummy driver.
+
+
+═══════ RESUMEN ═══════
+[OK] A1 initialize
+[OK] B1 launch_editor
+[OK] B2 editor bridge
+[OK] B3 editor screenshot
+[OK] G1 run_project (juego real, sprites en 4 formatos)
+[OK] G2 runtime_get_tree (árbol vivo del juego)
+[OK] G3 caminar + screenshot (JXL robot / HEIC trees)
+[OK] G4 saltar + screenshot
+[OK] G5 disparar (bala QOI) + screenshot
+[OK] G6 avanzar + screenshot (moneda AVIF / UI)
+[OK] G7 freeze/step + screenshot + resume
+[OK] G8 monitor_output + escaneo de errores
+[OK] G9 stop_project
+
+13/13 pasos MCP OK
+Escaneo de terminal: 28 líneas analizadas, 13 líneas con patrones de error (revisar arriba)

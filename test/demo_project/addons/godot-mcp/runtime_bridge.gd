@@ -250,12 +250,15 @@ func _emit_signal(params: Dictionary) -> Dictionary:
 # Node._input(InputEvent) -> void and makes the whole script fail to parse.
 func _cmd_input(params: Dictionary) -> Dictionary:
 	var keycode: int = int(params.get("keycode", 0))
+	var physical: int = int(params.get("physical_keycode", 0))
 	var action: String = params.get("action", "press")
 	var ev := InputEventKey.new()
 	ev.keycode = keycode
+	if physical != 0:
+		ev.physical_keycode = physical
 	ev.pressed = (action != "release")
 	Input.parse_input_event(ev)
-	return {"ok": true, "action": action}
+	return {"ok": true, "action": action, "physical_keycode": physical}
 
 func _screenshot(params: Dictionary) -> Dictionary:
 	var vp := get_viewport()
