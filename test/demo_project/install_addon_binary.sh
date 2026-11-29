@@ -7,7 +7,7 @@
 #   GODOT_EXTENDED_IMAGES_VERSION=v1.2.1 ./install_addon_binary.sh
 set -euo pipefail
 
-VERSION="${GODOT_EXTENDED_IMAGES_VERSION:-v1.2.1}"
+VERSION="${GODOT_EXTENDED_IMAGES_VERSION:-v1.3.0}"
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 DEST="$ROOT/addons/godot_extended_images/bin"
 TMP="$(mktemp -d)"

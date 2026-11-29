@@ -110,3 +110,73 @@ Fases ejecutadas (18/18 OK en el flujo principal + 3 sesiones de apoyo):
 Todo lo de terceros incluido aquí (demo MIT, plugin Godot-MCP AGPL-3.0,
 imágenes de los repos de referencia) está documentado en
 `THIRD_PARTY_NOTICES.md` y `demo_project/assets/images/CREDITS.md`.
+
+## 7. Ronda v1.3.0 — gestión de color ICC→sRGB
+
+Fecha: 29-11-2026. Addon testado: v1.3.0 (build local debug + release, y el
+zip del release de CI). Objetivo: validar la nueva conversión de color
+ICC/CICP → sRGB (skcms) dentro del mismo proyecto real de la demo oficial.
+
+### 7.1 Qué se implementó
+
+- Módulo `src/color_mgmt.{h,cpp}`: parsea el ICC embebido (skcms) o
+  construye un perfil sintético desde CICP/nclx (primarias → matriz a D50
+  por Bradford, TRC paramétrica), clasifica HDR (PQ/HLG) y transforma
+  in-place con `skcms_Transform` hacia el perfil sRGB builtin. Se engancha
+  en los tres decoders (AVIF/JXL/HEIC) antes de empaquetar el `Image`,
+  en las rutas de 8 bits y de 16 bits.
+- API nueva: `ExtendedImageInfo.has_icc_profile()` y `get_icc_profile()`
+  (bytes ICC originales del fichero), setting
+  `extended_images/icc_conversion` (por defecto `true`).
+- Política HDR: fuentes PQ/HLG y perfiles con TRC tipo tabla LUT (p. ej. el
+  kTRC de 64 entradas que libjxl sintetiza para PQ) **no se convierten**.
+
+### 7.2 Verificación numérica (headless, Godot 4.7.2)
+
+Material nuevo: `jxl_paris_p3_icc.jxl` y `jxl_paris_2020_icc.jxl` — la foto
+real `paris_icc_exif_xmp.png` re-expresada en codificación Display-P3 y
+BT.2020 (misma TRC sRGB, solo cambia la matriz de primarias) y codificada
+sin pérdida con el ICC incrustado (perfiles ICC v4 hand-crafted y
+validados contra lcms; matrices derivadas de cromaticidades: P3→sRGB =
+[[1.2249,-0.2249,0],[-0.0421,1.0421,0],[-0.0196,-0.0786,1.0983]]).
+
+Comparación A/B con `override.cfg` (`icc_conversion=false` vs default):
+
+| Comprobación | Resultado |
+|---|---|
+| Round-trip P3 → sRGB vs foto original | **máx = 1/255**, media 0.13 |
+| Round-trip BT.2020 → sRGB vs original | **máx = 2/255**, media 0.24 |
+| skcms vs lcms con el ICC extraído por el propio addon (AVIF paris, P3, BT.2020) | máx 0–1/255 |
+| HDR sin tocar: AVIF PQ 10-bit (`seine`), `pq_gradient.jxl` | idénticos byte a byte |
+| HEIC nclx BT.709 (`rainbow`, `alpha_512`) ≈ identidad | idénticos (709 ≡ sRGB) |
+| 7 ficheros decodifican en ambas pasadas | OK |
+
+Errores de 1–2/255 = redondeo 8-bit + el cambio de gamut; 0 en los no-op.
+
+Durante la verificación se detectó y corrigió un bug del **generador de
+assets** (matriz P3→sRGB mal recordada: 1.1547 frente a la correcta
+1.2249); el addon y los ICC eran correctos desde el principio — el
+round-trip con la matriz correcta lo confirmó.
+
+### 7.3 Test en el editor real (MCP, 18/18 OK)
+
+Mismo flujo MCP de la sección 3/4 sobre la demo oficial con los binarios
+v1.3.0: editor real, galería (21 ficheros con badge `ICC→sRGB`), juego
+real. El reporte en vivo (`evidence/gallery_report_v130.json`) marca
+`icc=true` en el AVIF paris, ambos HEIC (libheif sintetiza rICC desde
+nclx) y todos los JXL; los 2 rechazos intencionales siguen igual y
+ningún fichero previo se rompió.
+
+Evidencia visual nueva: `screenshots/12…16_v130_*.png` (galería con
+badges, animación 12-bit, JXL animado, juego real). Logs: `evidence/
+mcp_flow_v130.log` y `evidence/mcp_sessions_v130.log`.
+
+### 7.4 Scripts de esta ronda
+
+- `scripts/make_icc_profiles.py` — perfiles ICC P3/BT.2020 (validados con
+  lcms y contra cromaticidades).
+- `scripts/verify_icc_reference.py` — valida lcms vs matriz manual.
+- `scripts/jxl_encode_icc.cpp` — codificador JXL lossless con ICC vía API C
+  de libjxl (pillow-jxl no embebe ICC al guardar).
+- `scripts/make_color_test_assets.py` — genera los dos JXL wide-gamut.
+- `scripts/check_color_results.py` — el comparador de la tabla 7.2.

@@ -3,6 +3,52 @@
 All notable changes to this project are documented in this file. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.3.0] - 2026-11-29
+
+### Added
+- **ICC → sRGB color conversion** for AVIF, JPEG XL and HEIC, powered by
+  skcms (the CMS that ships inside libjxl — no new dependency). Files
+  carrying a color profile now render with correct colors instead of
+  looking washed-out or too saturated. Covered: matrix + parametric ICC
+  profiles (what phones and the web produce: sRGB, Display P3, BT.2020,
+  gamma 2.2/2.8, linear) and CICP/nclx descriptions (H.273 code points
+  1/4/5/6/7/8/9/12/13/15/22 for primaries and transfer). Profiles are
+  parsed per file; the transform runs in place on the decoded pixels
+  before they are packed into the Godot `Image`, on both 8-bit and 16-bit
+  output paths.
+- **`ExtendedImageInfo.get_icc_profile()` / `has_icc_profile()`** — the
+  file's original ICC bytes (AVIF `colr` box, JXL embedded profile, HEIC
+  `rICC`/`prof` box), so tools can read or re-embed them.
+- **`extended_images/icc_conversion`** ProjectSetting (default `true`)
+  to turn the conversion off and get v1.2 raw-pixel behavior.
+- Gallery test scene now shows an `ICC→sRGB` badge on converted files and
+  reports `icc`/`icc_size` in `gallery_report.json`.
+
+### Fixed
+- **Build without nasm**: libavif's `LocalDav1d.cmake` hard-coded
+  `-Denable_asm=true` for dav1d, so hosts without nasm failed to configure
+  the vendored dav1d. It now honors `AVIF_DAV1D_ENABLE_ASM` (set to `false`
+  by `AVIF_DAV1D_DISABLE_ASM=ON`; `scripts/build-linux.sh` had its no-nasm
+  logic inverted — both fixed).
+
+### Not converted (by design)
+- PQ/HLG (HDR) sources and profiles whose transfer function is a lookup
+  table (e.g. libjxl's synthesized kTRC LUT for PQ) are left untouched:
+  squeezing PQ into sRGB without tone mapping would clip the whole
+  highlight range. Tone mapping is the candidate for v2.
+
+### Verified
+- Numeric round-trip: the real `paris_icc_exif_xmp.png` photo re-expressed
+  in Display-P3 and BT.2020 encodings with the crafted ICC embedded — the
+  addon recovers the original sRGB pixels with max error 1–2/255.
+- Engine agreement: converting with skcms vs lcms (PIL) using the exact
+  ICC bytes the addon extracts: max difference 0–1/255 on real files.
+- HDR files (10-bit PQ AVIF, PQ gradient JXL) byte-identical to the
+  conversion-off run; HEIC nclx BT.709 files identical (709 chromaticities
+  are sRGB).
+- Full editor test against the official 2D Platformer demo: 18/18 MCP
+  steps, 19/21 gallery files load (2 intentional rejects unchanged).
+
 ## [1.2.1] - 2026-11-26
 
 ### Fixed

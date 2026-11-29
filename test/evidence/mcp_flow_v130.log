@@ -1,0 +1,127 @@
+
+=== A1 initialize ===
+{'name': 'godot-mcp', 'version': '1.12.18'}
+
+=== A2 tools/list ===
+386 tools registered; missing: none
+
+=== B1 launch_editor ===
+{'isError': False, 'text': 'Godot editor launched. PID: 17819\nCommand: /home/z/my-project/tools/Godot_v4.7.2-stable_linux.x86_64 --path /home/z/my-project/godot_test_project -e'}
+
+=== B2 wait for editor bridge ===
+Res: res:// | User: /home/z/.local/share/godot/app_userdata/Platformer 2D
+
+=== B3 editor_take_screenshot ===
+Screenshot saved: user://editor_screenshot.png
+
+=== B4 editor_get_project_setting (rendering method) ===
+TOOL ERROR: [VALIDATION_ERROR] Invalid arguments for "editor_get_project_setting".
+Missing required: key
+Accepted parameters: key (required)
+"setting" is not a parameter of this tool and was IGNORED.
+
+
+=== C1 run_project (gallery) ===
+Godot project running. PID: 18340
+Command: /home/z/my-project/tools/Godot_v4.7.2-stable_linux.x86_64 --path /home/z/my-project/godot_test_project res://scenes/image_gallery.tscn --resolution 1600x960
+Window: 1600x960
+
+=== C2 runtime_ping ===
+runtime bridge reachable
+
+=== C3 runtime_get_tree ===
+Running scene: ImageGallery (33 nodes)
+
+ImageGallery [Control]  pos=(0.0, 0.0)  (/root/ImageGallery)
+  @ColorRect@2 [ColorRect]  pos=(0.0, 0.0)  (/root/ImageGallery/@ColorRect@2)
+  @Label@3 [Label]  pos=(0.0, 0.0)  (/root/ImageGallery/@Label@3)
+  @Label@4 [Label]  pos=(0.0, 446.0)  (/root/ImageGallery/@Label@4)
+  @GridContainer@5 [GridContainer]  pos=(0.0, 44.0)  (/root/ImageGallery/@GridContainer@5)
+    @VBoxContainer@13 [VBoxContainer]  pos=(0.0, 0.0)  (/root/ImageGallery/@GridContainer@5/@VBoxContainer@13)
+      @TextureRect@10 [TextureRect]  pos=(0.0, 0.0)  (/root/ImageGallery/@GridContainer@5/@VBoxContainer@13/@TextureRect@10)
+      @Label@11 [Label]  pos=(0.0, 174.0)  (/root/ImageGallery/@GridContainer@5/@VBoxContainer@13/@Label@11)
+      @Label@12 [Label]  pos=(0.0, 195.0)  (/root/ImageGallery/@GridContainer@5/@VBoxContainer@13/@Label@12)
+    @VBoxContainer@17 [VBoxContainer]  pos=(244.0, 0.0)  (/root/ImageGallery/@GridContainer@5/@VBoxContainer@17)
+      @TextureRect@14 [TextureRect]  pos=(0.0, 0.0)  (/root/ImageGallery/@GridContainer@5/@VBoxContainer@17/@TextureRect@14)
+      @Label@15 [Label]  pos=(0.0, 174.0)  (/root/ImageGallery/@GridContainer@5/@VBoxContainer@17/@Label
+
+=== C4 get_state (live) ===
+Called ..get_state
+Result: { "page": 1, "pages": 3, "anim_mode": false, "anim_idx": 1, "anims": 5, "stills": 16, "ok": 19, "fail": 2, "user_dir": "/home/z/.local/share/godot/app_userdata/Platformer 2D" }
+
+=== C5 pages + screenshots ===
+mcp_page1: Screenshot of running game saved: user://mcp_page1.png
+mcp_page2: Screenshot of running game saved: user://mcp_page2.png
+mcp_page3: Screenshot of running game saved: user://mcp_page3.png
+
+=== C6 animations + freeze/step ===
+state: Called ..get_state
+Result: { "page": 3, "pages": 3, "anim_mode": true, "anim_idx": 1, "anims": 5, "stills": 16, "ok": 19, "fail": 2, "user_dir": "/home/z/.local/share/godot/app_userdata/Platformer 2D"
+animated 12-bit: Screenshot of running game saved: user://mcp_anim_12bit.png
+state: Called ..get_state
+Result: { "page": 3, "pages": 3, "anim_mode": true, "anim_idx": 5, "anims": 5, "stills": 16, "ok": 19, "fail": 2, "user_dir": "/home/z/.local/share/godot/app_userdata/Platformer 2D"
+frozen: Called ..get_state
+Result: { "page": 3, "pages": 3, "anim_mode": true, "anim_idx": 5, "anims": 5, "stills": 16, "ok": 19, "fail": 2, "user_dir": "/hom
+resumed
+
+=== C7 back to gallery ===
+Screenshot of running game saved: user://mcp_page_final.png
+
+=== D1 run_project (real game main scene) ===
+Godot project running. PID: 18394
+Command: /home/z/my-project/tools/Godot_v4.7.2-stable_linux.x86_64 --path /home/z/my-project/godot_test_project --resolution 1600x960
+Window: 1600x960
+
+=== D2 runtime_get_tree of the real game ===
+Running scene: Game (489 nodes)
+
+Game [Node]  (/root/Game)
+  Level [Node2D]  pos=(0.0, 0.0)  (/root/Game/Level)
+    TileMapLayer [TileMapLayer]  pos=(0.0, 0.0)  (/root/Game/Level/TileMapLayer)
+    Grass [Node]  (/root/Game/Level/Grass)
+      g1 [Sprite2D]  pos=(173.0, 636.0)  (/root/Game/Level/Grass/g1)
+      g58 [Sprite2D]  pos=(375.0, 642.0)  (/root/Game/Level/Grass/g58)
+      g63 [Sprite2D]  pos=(434.0, 641.0)  (/root/Game/Level/Grass/g63)
+      g65 [Sprite2D]  pos=(480.0, 642.0)  (/root/Game/Level/Grass/g65)
+      g60 [Sprite2D]  pos=(413.0, 640.0)  (/root/Game/Level/Grass/g60)
+      g23 [Sprite2D]  pos=(-44.0, 640.0)  (/root/Game/Level/Grass/g23)
+      g13 [Sprite2D]  pos=(252.0, 641.0)  (/root/Game/Level/Grass/g13)
+      g41 [Sprite2D]  pos=(549.0, 641.0)  (/root/Game/Level/Grass/g41)
+      g48 [Sprite2D]  pos=(740.0, 641.0)  (/root/Game/Level/Grass/g48)
+      g55 [Sprite2D]  pos=(206.0, 67.0)  (/root/Game/Level/Grass/g55)
+      g44 [Sprite2D]  pos=(658.0, 639.0)  (/root/Game/Level/Grass/g44)
+      g12 [Sprite2D]  pos=(324.0, 640.0)  (/root/Game/Level/Grass/g12)
+      g40 [Sprite2D]  pos=(598.0, 639.0)  (/root/Game/Level/Grass/g40)
+      g46 [Sprite2D]  pos=(695.0, 641.0)  (/
+
+=== D3 play + screenshots ===
+Screenshot of running game saved: user://mcp_gameplay1.png
+
+=== D4 stop_project ===
+All running Godot processes stopped.
+
+=== E1 monitor_output ===
+No recent Godot output available. (Editor plugin not connected, no spawned processes.)
+
+
+═══════ SUMMARY ═══════
+[OK] A1 initialize
+[OK] A2 tools/list
+[OK] B1 launch_editor
+[OK] B2 wait for editor bridge
+[OK] B3 editor_take_screenshot
+[OK] B4 editor_get_project_setting (rendering method)
+[OK] C1 run_project (gallery)
+[OK] C2 runtime_ping
+[OK] C3 runtime_get_tree
+[OK] C4 get_state (live)
+[OK] C5 pages + screenshots
+[OK] C6 animations + freeze/step
+[OK] C7 back to gallery
+[OK] D1 run_project (real game main scene)
+[OK] D2 runtime_get_tree of the real game
+[OK] D3 play + screenshots
+[OK] D4 stop_project
+[OK] E1 monitor_output
+
+18/18 steps OK

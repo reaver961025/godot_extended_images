@@ -1,5 +1,13 @@
 set(AVIF_DAV1D_TAG "1.5.3")
 
+# Honor the parent project's toggle (main CMakeLists sets this to "false"
+# when AVIF_DAV1D_DISABLE_ASM=ON, e.g. on build hosts without nasm).
+# Upstream hardcodes true; default to true so plain libavif builds are
+# unchanged.
+if(NOT DEFINED AVIF_DAV1D_ENABLE_ASM)
+    set(AVIF_DAV1D_ENABLE_ASM true)
+endif()
+
 function(avif_build_local_dav1d)
     set(download_step_args)
     if(EXISTS "${AVIF_SOURCE_DIR}/ext/dav1d")
@@ -126,7 +134,7 @@ endian = 'little'
         UPDATE_COMMAND ""
         CONFIGURE_COMMAND
             ${CMAKE_COMMAND} -E env "PATH=${PATH}" ${MESON_EXECUTABLE} setup --buildtype=release --default-library=static
-            --prefix=<INSTALL_DIR> --libdir=lib -Denable_asm=true -Denable_tools=false -Denable_examples=false
+            --prefix=<INSTALL_DIR> --libdir=lib -Denable_asm=${AVIF_DAV1D_ENABLE_ASM} -Denable_tools=false -Denable_examples=false
             -Denable_tests=false ${EXTRA_ARGS} <SOURCE_DIR>
         BUILD_COMMAND ${CMAKE_COMMAND} -E env "PATH=${PATH}" ${NINJA_EXECUTABLE} -C <BINARY_DIR>
         INSTALL_COMMAND ${CMAKE_COMMAND} -E env "PATH=${PATH}" ${NINJA_EXECUTABLE} -C <BINARY_DIR> install

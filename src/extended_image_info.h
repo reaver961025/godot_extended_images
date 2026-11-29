@@ -4,6 +4,7 @@
 #include <godot_cpp/classes/ref_counted.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/variant/array.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/variant/string.hpp>
 #include <godot_cpp/variant/vector2i.hpp>
@@ -34,6 +35,7 @@ private:
     bool is_float = false;
     bool has_alpha = false;
     bool animated = false;
+    PackedByteArray icc;           // v1.3.0: raw ICC profile bytes (empty = none)
     String error = String();
 
 protected:
@@ -68,6 +70,15 @@ public:
     // True when the source is floating point HDR (half float).
     bool is_hdr() const;
     bool get_has_alpha() const;
+
+    // --- color profile (v1.3.0) ---
+    // True when the file carries an embedded ICC profile. Frames returned by
+    // get_frame() are already converted to sRGB when
+    // extended_images/icc_conversion is enabled (default); the profile bytes
+    // returned here are always the file's original ICC.
+    bool has_icc_profile() const;
+    // Raw ICC profile bytes (empty when the file has none).
+    PackedByteArray get_icc_profile() const;
 
     // Last error message, empty when the last load succeeded.
     String get_error() const;

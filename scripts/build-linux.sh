@@ -4,7 +4,9 @@ cd "$(dirname "$(dirname "${BASH_SOURCE[0]}")")"
 [[ -d "$HOME/.local/bin" ]] && export PATH="$HOME/.local/bin:$PATH"
 BUILD_TYPE="Release"; [[ "${1:-}" == "debug" ]] && BUILD_TYPE="Debug"
 for t in cmake ninja meson; do command -v "$t" >/dev/null 2>&1 || { echo "ERROR: $t not found" >&2; exit 1; }; done
-ASM_FLAG="ON"; command -v nasm >/dev/null 2>&1 || ASM_FLAG="OFF"
+# nasm present -> dav1d with hand-written asm; missing -> disable asm
+# (dav1d's LocalDav1d.cmake now honors AVIF_DAV1D_ENABLE_ASM via this flag).
+ASM_FLAG="OFF"; command -v nasm >/dev/null 2>&1 || ASM_FLAG="ON"
 BD="build/linux-${BUILD_TYPE,,}"
 cmake -S . -B "$BD" -G Ninja -DCMAKE_BUILD_TYPE="$BUILD_TYPE" -DGODOTCPP_PLATFORM=linux -DAVIF_GDEXTENSION_ARCH=x86_64 -DAVIF_DAV1D_DISABLE_ASM="$ASM_FLAG" -DGODOTCPP_API_VERSION=4.7
 cmake --build "$BD" --parallel

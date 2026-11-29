@@ -22,6 +22,9 @@ void ExtendedImageInfo::_bind_methods() {
     ClassDB::bind_method(D_METHOD("is_hdr"), &ExtendedImageInfo::is_hdr);
     ClassDB::bind_method(D_METHOD("get_has_alpha"), &ExtendedImageInfo::get_has_alpha);
 
+    ClassDB::bind_method(D_METHOD("has_icc_profile"), &ExtendedImageInfo::has_icc_profile);
+    ClassDB::bind_method(D_METHOD("get_icc_profile"), &ExtendedImageInfo::get_icc_profile);
+
     ClassDB::bind_method(D_METHOD("get_error"), &ExtendedImageInfo::get_error);
 }
 
@@ -62,6 +65,7 @@ bool ExtendedImageInfo::load_bytes(const PackedByteArray &p_bytes, const String 
     is_float = false;
     has_alpha = false;
     animated = false;
+    icc = PackedByteArray();
     error = String();
 
     if (p_bytes.is_empty()) {
@@ -85,6 +89,7 @@ bool ExtendedImageInfo::load_bytes(const PackedByteArray &p_bytes, const String 
         bit_depth = info.bit_depth;
         is_float = info.is_float;
         has_alpha = info.has_alpha;
+        icc = info.icc_profile;
         for (int i = 0; i < info.frames.size(); i++) {
             frames.push_back(info.frames[i]);
         }
@@ -105,6 +110,7 @@ bool ExtendedImageInfo::load_bytes(const PackedByteArray &p_bytes, const String 
         bit_depth = info.bit_depth;
         is_float = info.is_float;
         has_alpha = info.has_alpha;
+        icc = info.icc_profile;
         for (int i = 0; i < info.frames.size(); i++) {
             frames.push_back(info.frames[i]);
         }
@@ -116,7 +122,7 @@ bool ExtendedImageInfo::load_bytes(const PackedByteArray &p_bytes, const String 
     // HEIC/HEIF and QOI: single still image.
     Ref<Image> img;
     if (format == "heic" || format == "heif") {
-        img = decode_heic(data, size);
+        img = decode_heic(data, size, &icc);
     } else if (format == "qoi") {
         img = decode_qoi(data, size);
     } else {
@@ -160,6 +166,10 @@ int ExtendedImageInfo::get_bit_depth() const { return bit_depth; }
 bool ExtendedImageInfo::is_hdr() const { return is_float; }
 
 bool ExtendedImageInfo::get_has_alpha() const { return has_alpha; }
+
+bool ExtendedImageInfo::has_icc_profile() const { return !icc.is_empty(); }
+
+PackedByteArray ExtendedImageInfo::get_icc_profile() const { return icc; }
 
 String ExtendedImageInfo::get_error() const { return error; }
 

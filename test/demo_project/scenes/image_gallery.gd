@@ -52,7 +52,7 @@ func _ready() -> void:
 	title_lbl.offset_bottom = 40
 	title_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_lbl.add_theme_font_size_override("font_size", 22)
-	title_lbl.text = "godot_extended_images v1.2.1 — galería de formatos reales"
+	title_lbl.text = "godot_extended_images v1.3.0 — galería de formatos reales + ICC→sRGB"
 	add_child(title_lbl)
 
 	info_lbl = Label.new()
@@ -124,6 +124,7 @@ func _scan_dir() -> void:
 			"is_hdr": info.is_hdr(), "is_animated": false, "frames": 0,
 			"loop_count": info.get_loop_count(), "first_duration": 0.0,
 			"total_duration": 0.0, "load_ms": load_ms, "error": "",
+			"icc": false, "icc_size": 0,
 		}
 		if ok_info and info.get_frame_count() > 0:
 			entry["bit_depth"] = info.get_bit_depth()
@@ -132,6 +133,8 @@ func _scan_dir() -> void:
 			entry["frames"] = info.get_frame_count()
 			entry["loop_count"] = info.get_loop_count()
 			entry["total_duration"] = info.get_total_duration()
+			entry["icc"] = info.has_icc_profile()
+			entry["icc_size"] = info.get_icc_profile().size()
 			if info.get_frame_count() > 0:
 				entry["first_duration"] = info.get_frame_duration(0)
 			var img0 := info.get_frame(0)
@@ -164,6 +167,7 @@ func _scan_dir() -> void:
 			" fmt=", entry["image_format"],
 			" depth=", entry["bit_depth"], "bit",
 			" hdr=", entry["is_hdr"],
+			" icc=", entry.get("icc", false),
 			" anim=", entry["is_animated"],
 			" frames=", entry["frames"],
 			" loop=", entry["loop_count"],
@@ -238,9 +242,10 @@ func _make_card(rec: Dictionary) -> Control:
 	vbox.add_child(name_lbl)
 	var meta := Label.new()
 	if e["ok"]:
-		meta.text = "%dx%d · %s · %dbit%s%s" % [
+		meta.text = "%dx%d · %s · %dbit%s%s%s" % [
 			e["width"], e["height"], e["image_format"], e["bit_depth"],
 			(" HDR" if e["is_hdr"] else ""),
+			(" · ICC→sRGB" if e.get("icc", false) else ""),
 			(" · %d frames" % e["frames"] if e["is_animated"] else "")]
 		meta.modulate = Color(0.55, 0.9, 0.55)
 	else:

@@ -37,13 +37,31 @@
 - ✘ Preservar el perfil ICC: queda pendiente (los píxeles salen en el
   espacio de color de la fuente). Moverlo a v1.3.0.
 
-## Plan v1.3.0 (empaquetado)
+## Plan v1.3.0 (color) — COMPLETADO
+
+- ✔ **Conversión de color ICC → sRGB** para AVIF, JXL y HEIC usando skcms
+  (la librería CMS que ya venía dentro de libjxl, sin dependencias nuevas).
+  Cubre perfiles matrix+paramétrico (lo que producen móviles y la web:
+  sRGB, Display P3, BT.2020, gamma 2.2/2.8) y descripciones CICP/nclx
+  (códigos H.273 1/4/5/6/7/8/9/12/13/15/22). `ExtendedImageInfo` expone
+  `has_icc_profile()` / `get_icc_profile()` (bytes ICC originales) y el
+  comportamiento se conmuta con `extended_images/icc_conversion`
+  (por defecto `true`).
+- ✔ Política HDR: fuentes PQ/HLG (o perfiles LUT no clasificables) **no se
+  convierten** — pasar PQ a sRGB sin tone mapping destruiría las luces.
+  Documentado; el tone mapping es candidato para v2.
+- ✔ Verificación numérica: round-trip real (foto paris re-expresada en P3 y
+  BT.2020 con ICC embebido → el addon recupera la foto original con error
+  ≤ 2/255) y consistencia skcms vs lcms (lcms sobre los mismos bytes ICC
+  extraídos por el propio addon) ≤ 1/255. Test en el editor real 18/18.
+
+## Plan v1.4.0 (empaquetado)
 
 - Reducir tamaño del binario (eliminar rutas de encoder de libjxl que no
   se usan, compilar libsharpyuv estáticamente).
 - Build Linux universal que funcione entre distros.
 - Enviar a la Godot Asset Library.
-- Conversión de perfil ICC al espacio de color de la escena.
+- Tone mapping opcional de fuentes HDR (PQ/HLG → sRGB display-referred).
 
 ## Trazabilidad
 

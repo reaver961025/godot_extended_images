@@ -1,8 +1,10 @@
 #include "image_decoders.h"
+#include "color_mgmt.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <cstring>
 #include <cstdlib>
 #include <cstdio>
+#include <vector>
 #include <avif/avif.h>
 #include <jxl/decode.h>
 #include <jxl/decode_cxx.h>
@@ -153,12 +155,40 @@ static Ref<Image> _image_from_16(uint32_t w, uint32_t h, const uint8_t *src, siz
 }
 
 // ============================================================
-// AVIF (v1.2.0: 16-bit output, orientation, animation info)
+// AVIF (v1.2.0: 16-bit output, orientation, animation)
+// v1.3.0: ICC/nclx -> sRGB color conversion
 // ============================================================
 
+// Builds the ColorSource for the file: embedded ICC profile first,
+// CICP (nclx) second. Must be called right after avifDecoderParse —
+// the ICC box lives on dec->image and survives NextImage.
+static bool _avif_color_source(avifDecoder *dec, extimg::ColorSource &out) {
+    out.valid = false; out.is_hdr = false;
+    const avifImage *im = dec->image;
+    if (im->icc.size > 0 && im->icc.data) {
+        return extimg::color_source_from_icc(im->icc.data, im->icc.size, out);
+    }
+    // 2 = UNSPECIFIED for both fields in H.273.
+    if (im->colorPrimaries == 2 && im->transferCharacteristics == 2) return false;
+    return extimg::color_source_from_cicp((int)im->colorPrimaries,
+                                          (int)im->transferCharacteristics, out);
+}
+
+static PackedByteArray _avif_icc_bytes(avifDecoder *dec) {
+    PackedByteArray out;
+    if (dec->image->icc.size > 0 && dec->image->icc.data) {
+        const size_t n = dec->image->icc.size;
+        out.resize((int64_t)n);
+        memcpy(out.ptrw(), dec->image->icc.data, n);
+    }
+    return out;
+}
+
 // Shared worker: decodes the CURRENT frame of `dec` into a Godot Image.
-// Keeps 16-bit when the source is > 8 bits and hdr_output is enabled.
-static Ref<Image> _avif_frame_to_image(avifDecoder *dec) {
+// Keeps 16-bit when the source is > 8 bits and hdr_output is enabled, and
+// converts colors to sRGB when the file carries a profile and icc_conversion
+// is enabled.
+static Ref<Image> _avif_frame_to_image(avifDecoder *dec, const extimg::ColorSource &cs) {
     const avifImage *d = dec->image;
     uint32_t w = d->width, h = d->height;
     if (!extimg::check_dimensions("AVIF", w, h)) return nullptr;
@@ -177,6 +207,17 @@ static Ref<Image> _avif_frame_to_image(avifDecoder *dec) {
     if (r != AVIF_RESULT_OK) {
         extimg::print_decode_error(String("extended_images: AVIF: YUV->RGB failed: ") + avifResultToString(r));
         avifRGBImageFreePixels(&rgb); return nullptr;
+    }
+    // Color management (v1.3.0): transform in place before packing.
+    const size_t npixels = (size_t)w * (size_t)h;
+    if (want16) {
+        extimg::transform_to_srgb(cs, rgb.pixels,
+            alpha ? skcms_PixelFormat_RGBA_16161616LE : skcms_PixelFormat_RGB_161616LE,
+            npixels, "AVIF");
+    } else {
+        extimg::transform_to_srgb(cs, rgb.pixels,
+            alpha ? skcms_PixelFormat_RGBA_8888 : skcms_PixelFormat_RGB_888,
+            npixels, "AVIF");
     }
     Ref<Image> img;
     if (want16) {
@@ -225,12 +266,14 @@ Ref<Image> decode_avif(const uint8_t *data, size_t size) {
         extimg::print_decode_error(String("extended_images: AVIF: parse failed: ") + avifResultToString(r));
         avifDecoderDestroy(dec); return nullptr;
     }
+    extimg::ColorSource cs;
+    _avif_color_source(dec, cs);
     r = avifDecoderNextImage(dec);
     if (r != AVIF_RESULT_OK) {
         extimg::print_decode_error(String("extended_images: AVIF: no image: ") + avifResultToString(r));
         avifDecoderDestroy(dec); return nullptr;
     }
-    Ref<Image> img = _avif_frame_to_image(dec);
+    Ref<Image> img = _avif_frame_to_image(dec, cs);
     avifDecoderDestroy(dec);
     return img;
 }
@@ -256,6 +299,9 @@ bool decode_avif_info(const uint8_t *data, size_t size, AnimInfo &out) {
     out.animated = (dec->imageCount > 1) && (dec->progressiveState != AVIF_PROGRESSIVE_STATE_ACTIVE);
     out.loop_count = dec->repetitionCount; // -1 = infinite, n = play n+1 times
     out.total_duration = (float)dec->duration;
+    out.icc_profile = _avif_icc_bytes(dec);
+    extimg::ColorSource cs;
+    _avif_color_source(dec, cs);
     r = avifDecoderNextImage(dec);
     if (r != AVIF_RESULT_OK) {
         extimg::print_decode_error(String("extended_images: AVIF: no image: ") + avifResultToString(r));
@@ -263,7 +309,7 @@ bool decode_avif_info(const uint8_t *data, size_t size, AnimInfo &out) {
     }
     out.bit_depth = (int)dec->image->depth;
     out.has_alpha = dec->alphaPresent ? true : (dec->image->alphaPlane != nullptr);
-    Ref<Image> first = _avif_frame_to_image(dec);
+    Ref<Image> first = _avif_frame_to_image(dec, cs);
     if (first.is_null()) { avifDecoderDestroy(dec); return false; }
     out.frames.push_back(first);
     out.frame_durations.push_back((float)dec->imageTiming.duration);
@@ -277,7 +323,7 @@ bool decode_avif_info(const uint8_t *data, size_t size, AnimInfo &out) {
                 }
                 break;
             }
-            Ref<Image> frame = _avif_frame_to_image(dec);
+            Ref<Image> frame = _avif_frame_to_image(dec, cs);
             if (frame.is_null()) break;
             out.frames.push_back(frame);
             out.frame_durations.push_back((float)dec->imageTiming.duration);
@@ -307,6 +353,8 @@ static String _jxl_status_name(JxlDecoderStatus st) {
 
 // Decodes JXL frames into `out`. first_frame_only stops after the first
 // JXL_DEC_FULL_IMAGE (plain decode_avif-style use).
+// v1.3.0: captures the file's ICC profile and converts each frame to sRGB
+// (integer buffers only; float/HDR frames stay untouched).
 static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, bool first_frame_only) {
     auto dec = JxlDecoderMake(nullptr);
     if (!dec) return false;
@@ -314,7 +362,8 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
         extimg::print_decode_error("extended_images: JXL: cannot set input.");
         return false;
     }
-    if (JxlDecoderSubscribeEvents(dec.get(), JXL_DEC_BASIC_INFO | JXL_DEC_FRAME | JXL_DEC_FULL_IMAGE) != JXL_DEC_SUCCESS) {
+    if (JxlDecoderSubscribeEvents(dec.get(),
+            JXL_DEC_BASIC_INFO | JXL_DEC_COLOR_ENCODING | JXL_DEC_FRAME | JXL_DEC_FULL_IMAGE) != JXL_DEC_SUCCESS) {
         extimg::print_decode_error("extended_images: JXL: cannot subscribe events.");
         return false;
     }
@@ -324,6 +373,9 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
     PackedByteArray px; bool decoded_any = false;
     JxlFrameHeader fheader;
     bool have_frame_header = false;
+    extimg::ColorSource cs; cs.valid = false;
+    std::vector<uint8_t> icc;
+    bool color_captured = false;
     while (true) {
         JxlDecoderStatus st = JxlDecoderProcessInput(dec.get());
         if (st == JXL_DEC_ERROR || st == JXL_DEC_NEED_MORE_INPUT) {
@@ -346,6 +398,22 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
                 ? (out.is_float ? JXL_TYPE_FLOAT16 : JXL_TYPE_UINT16)
                 : JXL_TYPE_UINT8;
             pf.num_channels = want16 ? (info.alpha_bits > 0 ? 4 : 3) : 4;
+            continue;
+        }
+        if (st == JXL_DEC_COLOR_ENCODING) {
+            // The pixels we request arrive in the TARGET_DATA profile; grab
+            // it as the source for the sRGB transform, and keep the ORIGINAL
+            // profile bytes for the ExtendedImageInfo API.
+            size_t icc_size = 0;
+            if (JxlDecoderGetICCProfileSize(dec.get(), JXL_COLOR_PROFILE_TARGET_DATA,
+                                            &icc_size) == JXL_DEC_SUCCESS && icc_size > 0) {
+                icc.resize(icc_size);
+                if (JxlDecoderGetColorAsICCProfile(dec.get(), JXL_COLOR_PROFILE_TARGET_DATA,
+                        icc.data(), icc.size()) == JXL_DEC_SUCCESS) {
+                    extimg::color_source_from_icc(icc.data(), icc.size(), cs);
+                }
+            }
+            color_captured = true;
             continue;
         }
         if (st == JXL_DEC_FRAME) {
@@ -376,6 +444,19 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
         }
         if (st == JXL_DEC_FULL_IMAGE) {
             if (!have_info) return false;
+            // Color management (v1.3.0): integer buffers only.
+            const size_t npixels = (size_t)info.xsize * (size_t)info.ysize;
+            if (color_captured && !out.is_float) {
+                if (want16) {
+                    extimg::transform_to_srgb(cs, px.ptrw(),
+                        (info.alpha_bits > 0) ? skcms_PixelFormat_RGBA_16161616LE
+                                              : skcms_PixelFormat_RGB_161616LE,
+                        npixels, "JXL");
+                } else {
+                    extimg::transform_to_srgb(cs, px.ptrw(), skcms_PixelFormat_RGBA_8888,
+                        npixels, "JXL");
+                }
+            }
             Ref<Image> img;
             if (want16) {
                 int chans = (info.alpha_bits > 0) ? 4 : 3;
@@ -407,6 +488,10 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
         if (st == JXL_DEC_SUCCESS) break;
         extimg::print_decode_error(String("extended_images: JXL: unexpected status: ") + _jxl_status_name(st));
         return false;
+    }
+    if (!icc.empty()) {
+        out.icc_profile.resize((int64_t)icc.size());
+        memcpy(out.icc_profile.ptrw(), icc.data(), icc.size());
     }
     if (info.have_animation) out.loop_count = (int)info.animation.num_loops;
     return decoded_any;
@@ -458,7 +543,7 @@ static int _heif_orientation(heif_context *ctx, heif_item_id item_id) {
     return orient;
 }
 
-Ref<Image> decode_heic(const uint8_t *data, size_t size) {
+Ref<Image> decode_heic(const uint8_t *data, size_t size, PackedByteArray *icc_out) {
     if (!data || !size) return nullptr;
     if (!extimg::check_file_size("HEIC", size)) return nullptr;
     struct heif_context *ctx = heif_context_alloc();
@@ -480,6 +565,36 @@ Ref<Image> decode_heic(const uint8_t *data, size_t size) {
     if (err.code != heif_error_Ok) {
         extimg::print_decode_error(String("extended_images: HEIC: cannot get handle: ") + err.message);
         heif_context_free(ctx); return nullptr;
+    }
+    // Color profile (v1.3.0): embedded ICC first, nclx/CICP second. The nclx
+    // struct also carries decoded primaries, so exotic code points still work.
+    extimg::ColorSource cs; cs.valid = false;
+    PackedByteArray icc;
+    heif_color_profile_type cpt = heif_image_handle_get_color_profile_type(handle);
+    // 'rICC' and 'prof' both wrap a raw ICC payload; nclx is CICP.
+    if (cpt == heif_color_profile_type_rICC || cpt == heif_color_profile_type_prof) {
+        size_t isz = heif_image_handle_get_raw_color_profile_size(handle);
+        if (isz > 0) {
+            std::vector<uint8_t> ibuf(isz);
+            err = heif_image_handle_get_raw_color_profile(handle, ibuf.data());
+            if (err.code == heif_error_Ok) {
+                extimg::color_source_from_icc(ibuf.data(), ibuf.size(), cs);
+                icc.resize((int64_t)isz);
+                memcpy(icc.ptrw(), ibuf.data(), isz);
+            }
+        }
+    } else if (cpt == heif_color_profile_type_nclx) {
+        struct heif_color_profile_nclx *nclx = nullptr;
+        err = heif_image_handle_get_nclx_color_profile(handle, &nclx);
+        if (err.code == heif_error_Ok && nclx) {
+            extimg::color_source_from_primaries(
+                nclx->color_primary_red_x, nclx->color_primary_red_y,
+                nclx->color_primary_green_x, nclx->color_primary_green_y,
+                nclx->color_primary_blue_x, nclx->color_primary_blue_y,
+                nclx->color_primary_white_x, nclx->color_primary_white_y,
+                (int)nclx->transfer_characteristics, cs);
+            heif_nclx_color_profile_free(nclx);
+        }
     }
     // Enforce the pixel cap BEFORE heif_decode_image allocates its buffers.
     int pw = heif_image_handle_get_width(handle);
@@ -515,6 +630,10 @@ Ref<Image> decode_heic(const uint8_t *data, size_t size) {
     heif_image_release(img_heif);
     heif_image_handle_release(handle);
     heif_context_free(ctx);
+    // Color management (v1.3.0): RGBA8 in place, before orientation.
+    extimg::transform_to_srgb(cs, px.ptrw(), skcms_PixelFormat_RGBA_8888,
+                              (size_t)w * (size_t)h, "HEIC");
+    if (icc_out) *icc_out = icc;
     Ref<Image> img = memnew(Image);
     img->set_data(w, h, false, Image::FORMAT_RGBA8, px);
     _apply_orientation(img, orientation);

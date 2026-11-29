@@ -72,24 +72,38 @@ The server is started automatically (`npx -y @yanhuifair/godot-mcp`, or point
 server exchange is logged to `/tmp/mcp_session.log`; a full session from the
 run that produced the screenshots is stored in [`evidence/`](evidence/).
 
-## Results of the run this folder documents
+## Results of the runs this folder documents
 
-- **17/19 files load and render** in the real editor + runtime; the 2 rejects
-  are a deliberately truncated AVIF and a malformed no-ispe AVIF from libavif's
+- **19/21 files load and render** in the real editor + runtime (v1.3.0 run,
+  21 files after adding the two wide-gamut ones); the 2 rejects are a
+  deliberately truncated AVIF and a malformed no-ispe AVIF from libavif's
   own test suite — both rejected with clear library messages.
 - 10-bit AVIF → `RGB16`; 12-bit animated AVIF → `RGBA16` (plays in color);
   irot orientation applied (512×256 shown as 256×512); 16-bit JXL → `RGB16`;
   PQ HDR gradient → `RGB16`; animated JXL plays 4 frames × 3 s.
+- **Color management (v1.3.0):** ICC profiles detected on the AVIF photo,
+  both HEICs and every JXL; files with a non-sRGB profile are converted
+  (badge `ICC→sRGB` in the gallery UI). Numeric verification
+  (headless A/B runs, see `scripts/` note below): a real photo re-expressed
+  in Display-P3 and BT.2020 with the crafted ICC embedded decodes back to
+  the original sRGB pixels with **max error 1–2/255**; skcms agrees with
+  lcms (PIL) on the extracted ICC bytes to **0–1/255**; PQ/HLG HDR files
+  are byte-identical to the conversion-off run (by design).
 - The addon coexists with a full real game: the platformer runs normally with
-  the extension loaded (see `screenshots/10…11_juego_real_plataformeo*.png`).
-- This test round caught a real release blocker (v1.2.0 binaries failed to
-  `dlopen` in a real editor — brotli link order) → fixed in **v1.2.1**.
-  Details in [`TEST_REPORT_es.md`](TEST_REPORT_es.md).
+  the extension loaded (see `screenshots/10…11_juego_real_plataformeo*.png`
+  and `16_v130_juego_real.png`).
+- The v1.2.1 round caught a real release blocker (v1.2.0 binaries failed to
+  `dlopen` in a real editor — brotli link order). Details in
+  [`TEST_REPORT_es.md`](TEST_REPORT_es.md).
 
 ## Regenerating the test material
 
 `scripts/fetch_test_images.sh` re-downloads the real source images (libavif /
 libjxl testdata / libheif test suites) and `scripts/make_real_jxl.py` re-encodes
-the JPEG XL photos with libjxl. Provenance and licenses:
+the JPEG XL photos with libjxl. The wide-gamut color files
+(`jxl_paris_p3_icc.jxl`, `jxl_paris_2020_icc.jxl`) and their crafted
+Display-P3/BT.2020 ICC profiles were generated with the scripts described in
+[`TEST_REPORT_es.md`](TEST_REPORT_es.md) (section v1.3.0). Provenance and
+licenses:
 [`demo_project/assets/images/CREDITS.md`](demo_project/assets/images/CREDITS.md)
 and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).

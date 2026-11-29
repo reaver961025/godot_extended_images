@@ -48,7 +48,7 @@ void print_decode_error(const String &p_msg);
 // ------------------------------------------------------------
 Ref<Image> decode_avif(const uint8_t *data, size_t size);
 Ref<Image> decode_jxl(const uint8_t *data, size_t size);
-Ref<Image> decode_heic(const uint8_t *data, size_t size);
+// (decode_heic declared below with the v1.3.0 ICC out-param.)
 Ref<Image> decode_qoi(const uint8_t *data, size_t size);
 
 // ------------------------------------------------------------
@@ -70,8 +70,13 @@ struct AnimInfo {
     int bit_depth = 8;                  // source bit depth
     bool is_float = false;              // source is floating point HDR
     bool has_alpha = false;
+    PackedByteArray icc_profile;        // v1.3.0: embedded ICC bytes (empty = none)
 };
 bool decode_avif_info(const uint8_t *data, size_t size, AnimInfo &out);
 bool decode_jxl_info(const uint8_t *data, size_t size, AnimInfo &out);
+
+// v1.3.0: when `icc_out` is non-null it receives the container's raw ICC
+// profile bytes (empty when the file has none).
+Ref<Image> decode_heic(const uint8_t *data, size_t size, PackedByteArray *icc_out = nullptr);
 
 #endif

@@ -18,17 +18,20 @@ FileSystem dock shows thumbnails, just like PNG.
 
 ## Status
 
-v1.2.1 — release hotfix: the v1.2.0 binaries failed to load in a real Godot
-editor (`undefined symbol: BrotliDefaultAllocFunc` — brotli link order).
-Found by loading the release addon inside the official 2D Platformer demo;
-see [test/](test/). On top of v1.2.0 — fidelity: 16-bit/HDR output for AVIF
-and JXL (half-float `RGBH`/`RGBAH` or `RGB16`/`RGBA16`, gated by
-`extended_images/hdr_output`), EXIF orientation applied for AVIF/JXL/HEIC,
-and animations exposed through the new `ExtendedImageInfo` class (all
-frames, per-frame durations, loop count). The extension compiles and links
-cleanly on Linux x86_64 for both template_debug and template_release
-(verified by full CMake + Ninja builds). Windows builds are produced by CI.
-See [CHANGELOG.md](CHANGELOG.md) for the full release notes and
+v1.3.0 — color management: files carrying an ICC profile or CICP/nclx
+description (Display P3, BT.2020, gamma 2.2/2.8, …) are converted to sRGB
+with skcms, so photos render with correct colors; `ExtendedImageInfo`
+exposes the raw ICC bytes via `get_icc_profile()`, gated by
+`extended_images/icc_conversion` (default on). PQ/HLG HDR sources are
+deliberately not converted (no tone mapping yet). On top of v1.2.x —
+fidelity: 16-bit/HDR output for AVIF and JXL (half-float `RGBH`/`RGBAH` or
+`RGB16`/`RGBA16`, gated by `extended_images/hdr_output`), EXIF orientation
+applied for AVIF/JXL/HEIC, and animations exposed through the
+`ExtendedImageInfo` class (all frames, per-frame durations, loop count).
+The extension compiles and links cleanly on Linux x86_64 for both
+template_debug and template_release (verified by full CMake + Ninja
+builds). Windows builds are produced by CI. See
+[CHANGELOG.md](CHANGELOG.md) for the full release notes and
 [docs/PLAN_LIMITACIONES_v2.md](docs/PLAN_LIMITACIONES_v2.md) for the
 roadmap.
 
@@ -70,21 +73,24 @@ brew install cmake ninja meson nasm
 
 The [`test/`](test/) directory contains the validation harness used before
 each release: the **official 2D Platformer demo** with the addon enabled, a
-gallery scene with **19 real AVIF / JPEG XL / HEIC / QOI images** (+1
-deliberately corrupt), and automation scripts that drive the editor and the
-running game through the
+gallery scene with **21 real AVIF / JPEG XL / HEIC / QOI images** (incl. two
+wide-gamut files with crafted ICC profiles +1 deliberately corrupt), and
+automation scripts that drive the editor and the running game through the
 [Godot-MCP](https://github.com/yanhuifair/Godot-MCP) MCP server
 (`launch_editor`, `run_project`, `runtime_input`, `runtime_freeze`/`step`,
 `runtime_screenshot`, …). Captures from the actual run:
 
-![gallery page 1](test/screenshots/02_galeria_pagina1_via_MCP.png)
+![gallery page 1](test/screenshots/12_v130_galeria_pagina1_icc_badges.png)
 
-Results of that round: 17/19 files load and render (the 2 rejects are
+Results of the v1.3.0 round: 19/21 files load and render (the 2 rejects are
 intentional: a truncated AVIF and a malformed no-ispe AVIF that libavif
-itself rejects), 10-bit AVIF → `RGB16`, 12-bit animated AVIF → `RGBA16`
+itself rejects), ICC profiles detected and converted where present (badge
+`ICC→sRGB`), 10-bit AVIF → `RGB16`, 12-bit animated AVIF → `RGBA16`
 playing in color, irot orientation applied, 16-bit JXL → `RGB16`, animated
 JXL playing with real frame durations — and the platformer itself runs
-normally with the extension loaded. How to reproduce everything:
+normally with the extension loaded. The color conversion was verified
+numerically (round-trip error ≤ 2/255 against the original photo; skcms vs
+lcms ≤ 1/255). How to reproduce everything:
 [`test/README.md`](test/README.md) · full report (Spanish):
 [`test/TEST_REPORT_es.md`](test/TEST_REPORT_es.md).
 
@@ -127,6 +133,7 @@ are read once and cached; set them to `0` to disable.
 | `extended_images/max_pixels` | `268435456` (268 MP) | Maximum `width * height` accepted, checked **before** the decoder allocates its output buffer |
 | `extended_images/max_file_size` | `268435456` (256 MiB) | Maximum input file size handed to a decoder |
 | `extended_images/hdr_output` | `true` | Keep AVIF/JXL sources > 8 bits as 16-bit Godot Images (`RGBH`/`RGBAH` for float, `RGB16`/`RGBA16` for integer); `false` restores the v1.1 always-8-bit behavior |
+| `extended_images/icc_conversion` | `true` | Convert colors from the file's ICC/CICP description to sRGB (v1.3.0); `false` restores the v1.2 raw-pixel behavior |
 
 When a file exceeds a limit, the load fails and the console shows a message
 naming the actual dimensions/size, the active limit and the setting to
@@ -162,22 +169,54 @@ Orientation (EXIF 1-8) stored in AVIF `irot`/`imir`, the JXL
 automatically to every frame — portrait photos from a phone now come out
 upright.
 
+## Color management (v1.3.0)
+
+Photos usually carry a color description — an embedded **ICC profile**
+(AVIF/JXL/HEIC) or a **CICP/nclx** code (AVIF/HEIC) naming primaries and
+transfer function. Without conversion, a Display-P3 photo looks
+oversaturated and a gamma-2.2 photo looks washed out. The extension now
+converts pixels to sRGB with skcms (bundled inside libjxl — no new
+dependency):
+
+```gdscript
+var info := ExtendedImageInfo.new()
+if info.load_file("res://photo.avif"):
+    print("icc bytes: ", info.get_icc_profile().size())  # 0 = no profile
+    # frames are already converted to sRGB (icc_conversion = true)
+    var img : Image = info.get_frame(0)
+```
+
+Covered: matrix + parametric ICC profiles (sRGB, Display P3, BT.2020,
+gamma 2.2/2.8, linear — what phones and the web produce) and CICP/nclx
+code points for primaries (1/4/5/6/7/9/12/22) and transfers
+(1/4/5/6/7/8/13/15). LUT-based profiles and PQ/HLG HDR sources are left
+untouched (converting HDR without tone mapping would clip highlights).
+Set `extended_images/icc_conversion` to `false` to get raw pixels.
+
+Verified numerically in [test/](test/): a real photo re-expressed in
+Display-P3 and BT.2020 with the profile embedded decodes back to the
+original sRGB pixels with max error 1–2/255, and skcms agrees with lcms
+(PIL) to 0–1/255 on the real test files.
+
 ## Known limitations
 
 Remaining items are documented in
 [docs/PLAN_LIMITACIONES_v2.md](docs/PLAN_LIMITACIONES_v2.md) and slated
 for the next release:
 
-- **No ICC color profile conversion.** Orientation is applied but color
-  profiles are not; pixels come out in the source's color space.
+- **HDR (PQ/HLG) is not tone-mapped.** v1.3 keeps HDR pixels in their
+  source encoding; a display-referred sRGB output needs a tone mapping
+  step (candidate for v2). LUT-based ICC profiles are also left
+  unconverted for safety.
 - **HEIC stays 8-bit.** The libheif pipeline outputs 8-bit interleaved
   RGB; 10/12-bit HEIC sources are quantized. AVIF/JXL do keep 16-bit.
 - **No encoder.** The extension is decode-only.
 
-Solved in v1.2.0: 16-bit/HDR output for AVIF and JXL, EXIF orientation
-for all three container formats, animations exposed through
-`ExtendedImageInfo`. Solved in v1.1.0: memory caps before decoding and
-real library error messages.
+Solved in v1.3.0: ICC→sRGB conversion for AVIF/JXL/HEIC plus
+`get_icc_profile()`. Solved in v1.2.0: 16-bit/HDR output for AVIF and JXL,
+EXIF orientation for all three container formats, animations exposed
+through `ExtendedImageInfo`. Solved in v1.1.0: memory caps before decoding
+and real library error messages.
 
 If you only ship assets you control, none of these is blocking. If you
 load user-supplied images (mods, uploads, etc.), see the security notes

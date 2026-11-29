@@ -116,6 +116,7 @@ target_compile_definitions(heif PRIVATE LIBDE265_STATIC_BUILD)
 # 6. Our GDExtension shared library
 set(EXT_SRC
     src/register_types.cpp
+    src/color_mgmt.cpp
     src/image_decoders.cpp
     src/image_loader_avif.cpp
     src/image_loader_jxl.cpp
@@ -161,6 +162,7 @@ target_include_directories(godot_extended_images PRIVATE
     "${CMAKE_SOURCE_DIR}/thirdparty/libavif/include"
     "${CMAKE_SOURCE_DIR}/thirdparty/libjxl/lib/include"
     "${CMAKE_BINARY_DIR}/thirdparty/libjxl/lib/include"
+    "${CMAKE_SOURCE_DIR}/thirdparty/libjxl/third_party/skcms"
     "${CMAKE_SOURCE_DIR}/thirdparty/libjxl/third_party/highway"
     "${CMAKE_SOURCE_DIR}/thirdparty/libjxl/third_party/brotli/c/include"
     "${CMAKE_SOURCE_DIR}/thirdparty/libheif/libheif/api"
