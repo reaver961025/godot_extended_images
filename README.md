@@ -18,14 +18,17 @@ FileSystem dock shows thumbnails, just like PNG.
 
 ## Status
 
-v1.2.0 — fidelity: 16-bit/HDR output for AVIF and JXL (half-float
-`RGBH`/`RGBAH` or `RGB16`/`RGBA16`, gated by `extended_images/hdr_output`),
-EXIF orientation applied for AVIF/JXL/HEIC, and animations exposed through
-the new `ExtendedImageInfo` class (all frames, per-frame durations, loop
-count). The extension compiles and links cleanly on Linux x86_64 for both
-template_debug and template_release (verified by full CMake + Ninja
-builds). Windows builds are produced by CI. See
-[CHANGELOG.md](CHANGELOG.md) for the full release notes and
+v1.2.1 — release hotfix: the v1.2.0 binaries failed to load in a real Godot
+editor (`undefined symbol: BrotliDefaultAllocFunc` — brotli link order).
+Found by loading the release addon inside the official 2D Platformer demo;
+see [test/](test/). On top of v1.2.0 — fidelity: 16-bit/HDR output for AVIF
+and JXL (half-float `RGBH`/`RGBAH` or `RGB16`/`RGBA16`, gated by
+`extended_images/hdr_output`), EXIF orientation applied for AVIF/JXL/HEIC,
+and animations exposed through the new `ExtendedImageInfo` class (all
+frames, per-frame durations, loop count). The extension compiles and links
+cleanly on Linux x86_64 for both template_debug and template_release
+(verified by full CMake + Ninja builds). Windows builds are produced by CI.
+See [CHANGELOG.md](CHANGELOG.md) for the full release notes and
 [docs/PLAN_LIMITACIONES_v2.md](docs/PLAN_LIMITACIONES_v2.md) for the
 roadmap.
 
@@ -62,6 +65,28 @@ brew install cmake ninja meson nasm
 2. Unzip it into your project's `addons/` folder.
 3. Enable the plugin in **Project → Project Settings → Plugins**.
 4. Restart the editor.
+
+## Tested in a real project
+
+The [`test/`](test/) directory contains the validation harness used before
+each release: the **official 2D Platformer demo** with the addon enabled, a
+gallery scene with **19 real AVIF / JPEG XL / HEIC / QOI images** (+1
+deliberately corrupt), and automation scripts that drive the editor and the
+running game through the
+[Godot-MCP](https://github.com/yanhuifair/Godot-MCP) MCP server
+(`launch_editor`, `run_project`, `runtime_input`, `runtime_freeze`/`step`,
+`runtime_screenshot`, …). Captures from the actual run:
+
+![gallery page 1](test/screenshots/02_galeria_pagina1_via_MCP.png)
+
+Results of that round: 17/19 files load and render (the 2 rejects are
+intentional: a truncated AVIF and a malformed no-ispe AVIF that libavif
+itself rejects), 10-bit AVIF → `RGB16`, 12-bit animated AVIF → `RGBA16`
+playing in color, irot orientation applied, 16-bit JXL → `RGB16`, animated
+JXL playing with real frame durations — and the platformer itself runs
+normally with the extension loaded. How to reproduce everything:
+[`test/README.md`](test/README.md) · full report (Spanish):
+[`test/TEST_REPORT_es.md`](test/TEST_REPORT_es.md).
 
 ## GitHub Actions
 

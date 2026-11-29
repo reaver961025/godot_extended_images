@@ -1,0 +1,6 @@
+# Binarios del addon: se instalan con install_addon_binary.sh
+# (o copiando cualquier build) — no se versionan.
+addons/godot_extended_images/bin/
+
+# Cache de importación generada por el editor
+.godot/
