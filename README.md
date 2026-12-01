@@ -78,9 +78,24 @@ wide-gamut files with crafted ICC profiles +1 deliberately corrupt), and
 automation scripts that drive the editor and the running game through the
 [Godot-MCP](https://github.com/yanhuifair/Godot-MCP) MCP server
 (`launch_editor`, `run_project`, `runtime_input`, `runtime_freeze`/`step`,
-`runtime_screenshot`, …). Captures from the actual run:
+`runtime_screenshot`, …). Captures from the actual runs, one per format:
 
-![gallery page 1](test/screenshots/12_v130_galeria_pagina1_icc_badges.png)
+**Gallery scene** (editor-identical pipeline, ICC badges, HDR/16-bit):
+
+| AVIF — page 1, ICC badges | HEIC + 16-bit JXL — page 2 | JXL + QOI + corrupted reject — page 3 |
+|---|---|---|
+| ![gallery page 1 AVIF](test/screenshots/12_v130_galeria_pagina1_icc_badges.png) | ![gallery page 2 HEIC JXL](test/screenshots/23_v130_galeria_pagina2_heic.png) | ![gallery page 3 JXL QOI](test/screenshots/24_v130_galeria_pagina3_jxl_qoi.png) |
+
+| Animated AVIF 12-bit (playing) | Animated JXL (playing) |
+|---|---|
+| ![animated AVIF 12-bit](test/screenshots/14_v130_anim_12bit.png) | ![animated JXL](test/screenshots/15_v130_anim_jxl.png) |
+
+**The game's own sprites in all four formats** (v1.3.0b: player → JXL,
+coins → AVIF, bullets → QOI, level trees → HEIC, played with real input):
+
+| JXL player walking past HEIC trees | QOI bullet fired at AVIF coins | JXL player + AVIF coins, further in |
+|---|---|---|
+| ![in-game JXL robot walking](test/screenshots/17_ingame_andando_robot_jxl_enemigos.png) | ![in-game QOI bullet](test/screenshots/19_ingame_bala_qoi_disparada.png) | ![in-game AVIF coins](test/screenshots/20_ingame_moneda_avif_avance.png) |
 
 Results of the v1.3.0 round: 19/21 files load and render (the 2 rejects are
 intentional: a truncated AVIF and a malformed no-ispe AVIF that libavif
@@ -90,7 +105,10 @@ playing in color, irot orientation applied, 16-bit JXL → `RGB16`, animated
 JXL playing with real frame durations — and the platformer itself runs
 normally with the extension loaded. The color conversion was verified
 numerically (round-trip error ≤ 2/255 against the original photo; skcms vs
-lcms ≤ 1/255). How to reproduce everything:
+lcms ≤ 1/255). The v1.3.0b round converted the platformer's **own sprites**
+to all four formats and played the game via MCP with real input (walk,
+jump, shoot, freeze/step); the runtime terminal output and the editor log
+were scanned for errors — zero addon-related lines. How to reproduce everything:
 [`test/README.md`](test/README.md) · full report (Spanish):
 [`test/TEST_REPORT_es.md`](test/TEST_REPORT_es.md).
 

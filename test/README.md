@@ -22,9 +22,15 @@ This directory lets anyone reproduce the end-to-end validation of
   (386 tools): `launch_editor`, `run_project`, `runtime_get_tree`,
   `runtime_input`, `runtime_freeze` + `runtime_step`, `runtime_screenshot`, …
 
-| Page 1 | Page 2 (16-bit) |
-|---|---|
-| ![gallery page 1](screenshots/02_galeria_pagina1_via_MCP.png) | ![gallery page 2](screenshots/03_galeria_pagina2_16bit.png) |
+| Page 1 (AVIF) | Page 2 (HEIC + 16-bit JXL) | Page 3 (JXL + QOI + reject) |
+|---|---|---|
+| ![gallery page 1](screenshots/02_galeria_pagina1_via_MCP.png) | ![gallery page 2](screenshots/03_galeria_pagina2_16bit.png) | ![gallery page 3](screenshots/04_galeria_pagina3.png) |
+
+v1.3.0 re-captures of the same pages (ICC badges + 21 files):
+
+| Page 1 — AVIF + ICC | Page 2 — HEIC + JXL | Page 3 — JXL + QOI + reject |
+|---|---|---|
+| ![v130 page 1](screenshots/12_v130_galeria_pagina1_icc_badges.png) | ![v130 page 2](screenshots/23_v130_galeria_pagina2_heic.png) | ![v130 page 3](screenshots/24_v130_galeria_pagina3_jxl_qoi.png) |
 
 | Animated 12-bit AVIF | Animated JPEG XL |
 |---|---|
