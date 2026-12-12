@@ -1,16 +1,20 @@
-/* Incluido forzosamente (-include) en cada TU de las thirdparty para
- * redirigir TODAS las referencias a símbolos glibc a versiones <= 2.31 */
+/* glibc_symver.h — incluido forzosamente (-include) en cada TU para que
+ * las referencias a glibc se emitan con versiones históricas
+ * (GLIBC_2.2.5) que existen en glibc 2.31 (Debian 11 / Ubuntu 20.04),
+ * no con las por defecto del host de compilación (2.32+).
+ * fstat/lstat/stat y pthread_getaffinity_np NO van aquí: sus ABIs
+ * cambiaron (fstat como símbolo es 2.33+; __fxstat versionado ya no
+ * existe en la glibc de algunos runners); los cubre src/glibc_compat.c
+ * con wrappers. Los inexistentes en 2.31 (__libc_single_threaded,
+ * __isoc23_*, _dl_find_object, arc4random) también van al shim. */
 #pragma once
 #if defined(__linux__) && defined(__ELF__) && !defined(__APPLE__)
 __asm__(".symver dlsym,dlsym@GLIBC_2.2.5");
 __asm__(".symver dlerror,dlerror@GLIBC_2.2.5");
-__asm__(".symver fstat,__fxstat@GLIBC_2.2.5");
-__asm__(".symver fstat64,__fxstat@GLIBC_2.2.5");
 __asm__(".symver hypotf,hypotf@GLIBC_2.2.5");
 __asm__(".symver pthread_attr_setstacksize,pthread_attr_setstacksize@GLIBC_2.2.5");
 __asm__(".symver pthread_create,pthread_create@GLIBC_2.2.5");
 __asm__(".symver pthread_detach,pthread_detach@GLIBC_2.2.5");
-__asm__(".symver pthread_getaffinity_np,pthread_getaffinity_np@GLIBC_2.2.5");
 __asm__(".symver pthread_getspecific,pthread_getspecific@GLIBC_2.2.5");
 __asm__(".symver pthread_join,pthread_join@GLIBC_2.2.5");
 __asm__(".symver pthread_key_create,pthread_key_create@GLIBC_2.2.5");
