@@ -111,6 +111,15 @@ endian = 'little'
         set(EXTRA_ARGS "--cross-file=${CROSS_FILE}")
     endif()
 
+    # glibc compatibility: dav1d builds through Meson (outside CMake's
+    # add_compile_options), so the -include flag that redirects new-glibc
+    # symbol versions to <= 2.31 ones must be passed to Meson explicitly.
+    # Without it dav1d objects reference pthread_create@GLIBC_2.34 etc. and
+    # the final .so refuses to load on Debian 11 / Ubuntu 20.04.
+    if(NOT CMAKE_CROSSCOMPILING AND UNIX AND NOT APPLE)
+        set(EXTRA_MESON_ARGS "-Dc_args=-include ${CMAKE_SOURCE_DIR}/src/glibc_symver.h")
+    endif()
+
     set(build_dir "${FETCHCONTENT_BASE_DIR}/dav1d-build")
     set(install_dir "${FETCHCONTENT_BASE_DIR}/dav1d-install")
 
@@ -135,7 +144,7 @@ endian = 'little'
         CONFIGURE_COMMAND
             ${CMAKE_COMMAND} -E env "PATH=${PATH}" ${MESON_EXECUTABLE} setup --buildtype=release --default-library=static
             --prefix=<INSTALL_DIR> --libdir=lib -Denable_asm=${AVIF_DAV1D_ENABLE_ASM} -Denable_tools=false -Denable_examples=false
-            -Denable_tests=false ${EXTRA_ARGS} <SOURCE_DIR>
+            -Denable_tests=false ${EXTRA_ARGS} ${EXTRA_MESON_ARGS} <SOURCE_DIR>
         BUILD_COMMAND ${CMAKE_COMMAND} -E env "PATH=${PATH}" ${NINJA_EXECUTABLE} -C <BINARY_DIR>
         INSTALL_COMMAND ${CMAKE_COMMAND} -E env "PATH=${PATH}" ${NINJA_EXECUTABLE} -C <BINARY_DIR> install
         BUILD_BYPRODUCTS <INSTALL_DIR>/lib/libdav1d.a

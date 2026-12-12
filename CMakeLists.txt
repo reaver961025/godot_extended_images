@@ -36,6 +36,26 @@ endif()
 
 message(STATUS "godot-extended-images: platform=${GODOTCPP_PLATFORM} target=${AVIF_GDEXTENSION_TARGET} arch=${AVIF_GDEXTENSION_ARCH}")
 
+# ─── glibc compatibility (Linux) ────────────────────────────────────────────
+# The release .so must load on Debian 11 / Ubuntu 20.04 (glibc 2.31), not just
+# on the CI runner's newer glibc. Compiling against glibc >= 2.32 headers
+# silently adds versioned references (pthread_create@GLIBC_2.34,
+# __libc_single_threaded@GLIBC_2.32, arc4random@GLIBC_2.36 …) that make the
+# .so fail to load on older hosts with a generic "undefined symbol" error
+# from the dynamic loader. Two-part fix, both no-ops on non-Linux:
+#   1) src/glibc_compat.c is linked FIRST into the extension and provides
+#      weak definitions for symbols that do not exist in 2.31 at all
+#      (arc4random, __isoc23_strtol/strtoul, _dl_find_object, weak
+#      __libc_single_threaded = 0).
+#   2) src/glibc_symver.h is force-included (-include) in every thirdparty
+#      TU so the references that DO exist in 2.31 under an old version
+#      (pthread_*, dlsym, fstat/__fxstat, hypotf…) are emitted with the old
+#      version tags and resolve on any glibc.
+if(GODOTCPP_PLATFORM STREQUAL "linux" AND NOT DEFINED EXTIMG_GLIBC_COMPAT)
+    set(EXTIMG_GLIBC_COMPAT ON)
+    add_compile_options(-include ${CMAKE_SOURCE_DIR}/src/glibc_symver.h)
+endif()
+
 # 1. godot-cpp (master = Godot 4.7 API)
 set(GODOTCPP_PLATFORM ${GODOTCPP_PLATFORM} CACHE STRING "" FORCE)
 if(NOT DEFINED GODOTCPP_API_VERSION)
@@ -115,6 +135,7 @@ target_compile_definitions(heif PRIVATE LIBDE265_STATIC_BUILD)
 
 # 6. Our GDExtension shared library
 set(EXT_SRC
+    src/glibc_compat.c
     src/register_types.cpp
     src/color_mgmt.cpp
     src/image_decoders.cpp
@@ -197,4 +218,10 @@ target_link_libraries(godot_extended_images PRIVATE
 
 if(GODOTCPP_PLATFORM STREQUAL "linux")
     target_link_libraries(godot_extended_images PRIVATE pthread)
+    # Bind references to our own definitions first: the .so statically packs
+    # brotli/jxl/hwy/heif/de265 and their symbol names (BrotliDecoder*,
+    # _kBrotliPrefixCodeRanges, …) must not be interposable by (or leak into)
+    # the host process — that is what produced the misleading
+    # "_kBrotliPrefixCodeRanges not found" diagnostics on some hosts.
+    target_link_options(godot_extended_images PRIVATE -Wl,-Bsymbolic)
 endif()
