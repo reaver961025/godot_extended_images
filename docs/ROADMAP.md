@@ -41,5 +41,12 @@ Focus: stop throwing away information the formats can carry.
 
 - [ ] Reduce binary size (strip unused libjxl encoder paths, build
       libsharpyuv statically instead of dlopen-ing the system one).
-- [ ] Provide a single universal Linux build that works across distros.
+- [x] **Universal Linux build (glibc 2.31+, Debian 11 / Ubuntu 20.04)** —
+  resuelto: el .so requería GLIBC_2.32-2.38 (referencias de
+  libstdc++.a/dav1d y headers nuevos). Fix de 3 partes: shim de
+  compatibilidad (`src/glibc_compat.c`), redirects de versiones al
+  compilar (`src/glibc_symver.h` con `-include`) y repunteo post-link
+  (`scripts/retag_glibc.py` integrado en `scripts/build-linux.sh`).
+  Gate: `scripts/check-linux-compat.sh`. Detalles y diagnóstico completo
+  (incluye el caso Windows) en `docs/P5_GLIBC_COMPAT.md`.
 - [ ] Submit to the Godot Asset Library.
