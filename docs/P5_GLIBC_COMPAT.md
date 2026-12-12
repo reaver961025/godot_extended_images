@@ -41,3 +41,26 @@ Sin equivalente de version-symbols. Riesgo residual: 294 exports de
 thirdparty expuestos (Brotli*/Jxl*/heif_*) — mismo problema de superficie
 que Linux tenía; recomendación para v2: version script de exports mínimos
 en el CI Windows.
+
+
+## Correcciones post-VERIFICACIÓN (commits b2b3c82 + 57a2ab7)
+- El redirect `.symver fstat,__fxstat@2.2.5` rompía el link en el CI
+  (glibc 2.35 del runner ya no exporta el nodo versionado __fxstat):
+  se quitó del header; el wrapper de src/glibc_compat.c lo cubre.
+- `pthread_getaffinity_np` tampoco va en el header (sus versiones no
+  existen como Verneed); cubierto por wrapper vía sched_getaffinity.
+- El shim completo quedó protegido con `#if __linux__` (rompía el
+  cross-compile de Windows: pthread_t/cpu_set_t no existen en MinGW).
+- CI: Linux verde tras b2b3c82; Windows requiere 57a2ab7 (en marcha al
+  escribir esto — el .dll de Windows no cambia: su problema no era
+  glibc sino solo la superficie de exports, documentada para v2).
+
+## Entregables
+- download/compat_v131/libgodot_extended_images.linux.template_{debug,release}.x86_64.so
+  — verificados: dlopen(RTLD_GLOBAL) OK, entry point exportado, cero
+  referencias UND con GLIBC > 2.31 en .dynsym.
+- download/godot_extended_images_addon_v1.3.1_compat.zip — addon completo
+  con esos binarios.
+- Repo: scripts/check-linux-compat.sh (gate), scripts/retag_glibc.py
+  (integrado en scripts/build-linux.sh), src/glibc_compat.c,
+  src/glibc_symver.h, docs/P5_GLIBC_COMPAT.md.
