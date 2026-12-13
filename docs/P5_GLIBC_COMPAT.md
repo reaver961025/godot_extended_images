@@ -64,3 +64,36 @@ en el CI Windows.
 - Repo: scripts/check-linux-compat.sh (gate), scripts/retag_glibc.py
   (integrado en scripts/build-linux.sh), src/glibc_compat.c,
   src/glibc_symver.h, docs/P5_GLIBC_COMPAT.md.
+
+
+## Estado final (784137b, CI verde + prueba en Godot real)
+
+Piso de compatibilidad efectivo del .so corregido:
+- Verneed: máximo GLIBC_2.29 → requiere glibc >= 2.29
+- Objetivo declarado: glibc 2.31 (Debian 11, Ubuntu 20.04+)
+- **Ubuntu 22.04 (glibc 2.35) cubierto** — y también 24.04, Fedora, etc.
+
+Comparativa con lo anterior:
+| binario | exigía | resultado en Ubuntu 22.04 |
+|---|---|---|
+| v1.3.0 release (CI) | GLIBC_2.35 | al límite, margen 0 |
+| v1.3.0 zip local (sandbox) | GLIBC_2.38 | ROTO ← probablemente el que probaste |
+| v1.3.1_compat (este) | GLIBC_2.29 | OK |
+
+Últimos ajustes (784137b):
+- libstdc++ del CI (gcc-11, LFS) arrastra fstat64@GLIBC_2.33 → el shim
+  ahora define fstat64 → fstat → __fxstat (el alias fstat64@2.2.5 ya no
+  existe en glibc nuevas, así que el retag no era suficiente).
+- retag_glibc.py (ahora puro stdlib, sin pyelftools) también renombra
+  los Verneed residuales > 2.31: el loader valida la tabla completa al
+  cargar, aunque ningún símbolo la use.
+- Corregido bug de offset al escribir vna_name (+8, no +12: +12 es
+  vna_next y partía la cadena).
+
+Verificación final en Godot 4.7.2 (headless, proyecto de test):
+  extension cargada (ExtendedImageInfo): true
+  JXL OK 403x302 / AVIF OK 256x64 / HEIC OK 128x128 / QOI OK 16x16
+  RESULTADO: PASS
+
+En la práctica el piso lo marca el propio editor oficial de Godot
+(compilado contra glibc 2.31): el addon ya no es el cuello de botella.
