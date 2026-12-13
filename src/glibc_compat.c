@@ -37,6 +37,12 @@ extern int __fxstat(int ver, int fd, struct stat *buf);
 int fstat(int fd, struct stat *buf) {
     return __fxstat(1, fd, buf);
 }
+/* Ídem para fstat64 (la variante LFS que arrastra libstdc++ cuando compila
+ * con _FILE_OFFSET_BITS=64): en x86_64 struct stat y struct stat64 son la
+ * misma ABI, así que delega en el wrapper de arriba. */
+int fstat64(int fd, struct stat64 *buf) {
+    return fstat(fd, (struct stat *)buf);
+}
 
 #include <sched.h>
 #include <pthread.h>
