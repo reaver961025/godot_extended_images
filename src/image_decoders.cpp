@@ -1,5 +1,6 @@
 #include "image_decoders.h"
 #include "color_mgmt.h"
+#include "tonemap.h"
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <cstring>
 #include <cstdlib>
@@ -184,6 +185,24 @@ static PackedByteArray _avif_icc_bytes(avifDecoder *dec) {
     return out;
 }
 
+// v1.4.0: applies the AVIF irot/imir transforms to a finished Image.
+// irot is anti-clockwise in units of 90 degrees; imir axis 0 exchanges
+// top/bottom, 1 exchanges left/right.
+static void _apply_avif_orientation(const Ref<Image> &img, const avifImage *d) {
+    if (d->transformFlags & AVIF_TRANSFORM_IROT) {
+        switch (d->irot.angle) {
+            case 1: img->rotate_90(ClockDirection::COUNTERCLOCKWISE); break;
+            case 2: img->rotate_180(); break;
+            case 3: img->rotate_90(ClockDirection::CLOCKWISE); break;
+            default: break; // 0 = no rotation
+        }
+    }
+    if (d->transformFlags & AVIF_TRANSFORM_IMIR) {
+        if (d->imir.axis == 0) img->flip_y();
+        else img->flip_x();
+    }
+}
+
 // Shared worker: decodes the CURRENT frame of `dec` into a Godot Image.
 // Keeps 16-bit when the source is > 8 bits and hdr_output is enabled, and
 // converts colors to sRGB when the file carries a profile and icc_conversion
@@ -209,7 +228,33 @@ static Ref<Image> _avif_frame_to_image(avifDecoder *dec, const extimg::ColorSour
         avifRGBImageFreePixels(&rgb); return nullptr;
     }
     // Color management (v1.3.0): transform in place before packing.
+    // v1.4.0: PQ/HLG sources (cs.is_hdr) take the optional tone map when
+    // enabled — the plain transform skips them (it would clip highlights).
     const size_t npixels = (size_t)w * (size_t)h;
+    if (want16 && cs.is_hdr && extimg::get_hdr_tone_map()) {
+        // The 16-bit RGB buffer still carries the PQ/HLG coding; map it to
+        // 8-bit display-referred sRGB in place and pack as 8-bit.
+        const int chans = alpha ? 4 : 3;
+        extimg::tonemap_u16_to_u8(rgb.pixels, npixels, chans, 65535,
+                                  extimg::hdr_source_is_hlg(cs));
+        PackedByteArray px; px.resize((int64_t)((size_t)w * chans * h));
+        // tonemap wrote u8 samples over the first half of each u16 slot;
+        // compact them out.
+        const uint16_t *src16 = (const uint16_t *)rgb.pixels;
+        const uint8_t *src8 = (const uint8_t *)rgb.pixels;
+        uint8_t *dst = px.ptrw();
+        for (size_t i = 0; i < npixels; i++)
+            for (int ch = 0; ch < chans; ch++)
+                dst[i * chans + ch] = src8[i * chans * 2 + ch];
+        (void)src16;
+        Ref<Image> img8;
+        img8.instantiate();
+        img8->set_data((int)w, (int)h, false,
+                       alpha ? Image::FORMAT_RGBA8 : Image::FORMAT_RGB8, px);
+        avifRGBImageFreePixels(&rgb);
+        _apply_avif_orientation(img8, d);
+        return img8;
+    }
     if (want16) {
         extimg::transform_to_srgb(cs, rgb.pixels,
             alpha ? skcms_PixelFormat_RGBA_16161616LE : skcms_PixelFormat_RGB_161616LE,
@@ -232,20 +277,7 @@ static Ref<Image> _avif_frame_to_image(avifDecoder *dec, const extimg::ColorSour
         img->set_data((int)w, (int)h, false, alpha ? Image::FORMAT_RGBA8 : Image::FORMAT_RGB8, px);
     }
     avifRGBImageFreePixels(&rgb);
-    // Orientation: irot is anti-clockwise in units of 90 degrees; imir axis
-    // 0 exchanges top/bottom, 1 exchanges left/right.
-    if (d->transformFlags & AVIF_TRANSFORM_IROT) {
-        switch (d->irot.angle) {
-            case 1: img->rotate_90(ClockDirection::COUNTERCLOCKWISE); break;
-            case 2: img->rotate_180(); break;
-            case 3: img->rotate_90(ClockDirection::CLOCKWISE); break;
-            default: break; // 0 = no rotation
-        }
-    }
-    if (d->transformFlags & AVIF_TRANSFORM_IMIR) {
-        if (d->imir.axis == 0) img->flip_y();
-        else img->flip_x();
-    }
+    _apply_avif_orientation(img, d);
     return img;
 }
 
@@ -413,6 +445,23 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
                     extimg::color_source_from_icc(icc.data(), icc.size(), cs);
                 }
             }
+            // v1.4.0: the structured (encoded) profile tells the REAL
+            // transfer function even when the ICC bytes are a synthesized
+            // identity TRC (libjxl does that for PQ/HLG — pre-ICCv4.4
+            // profiles cannot semantically signal HDR). Mark PQ/HLG so the
+            // optional tone map can pick them up.
+            JxlColorEncoding enc;
+            if (JxlDecoderGetColorAsEncodedProfile(dec.get(), JXL_COLOR_PROFILE_TARGET_DATA,
+                                                   &enc) == JXL_DEC_SUCCESS) {
+                if (enc.transfer_function == JXL_TRANSFER_FUNCTION_PQ ||
+                    enc.transfer_function == JXL_TRANSFER_FUNCTION_HLG) {
+                    cs.is_hdr = true;
+                    cs.hlg = (enc.transfer_function == JXL_TRANSFER_FUNCTION_HLG);
+                    cs.valid = false; // never plain-transform an HDR source
+                } else {
+                    cs.hlg = false;
+                }
+            }
             color_captured = true;
             continue;
         }
@@ -445,7 +494,46 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
         if (st == JXL_DEC_FULL_IMAGE) {
             if (!have_info) return false;
             // Color management (v1.3.0): integer buffers only.
+            // v1.4.0: PQ/HLG HDR sources take the optional tone map instead
+            // (cs.is_hdr set by color_source_from_icc / the CICP path).
             const size_t npixels = (size_t)info.xsize * (size_t)info.ysize;
+            if (cs.is_hdr && want16 && extimg::get_hdr_tone_map()) {
+                const int chans = (info.alpha_bits > 0) ? 4 : 3;
+                if (out.is_float) {
+                    extimg::tonemap_f16_to_u8(px.ptrw(), npixels, chans,
+                                               extimg::hdr_source_is_hlg(cs));
+                } else {
+                    extimg::tonemap_u16_to_u8(px.ptrw(), npixels, chans, 65535,
+                                               extimg::hdr_source_is_hlg(cs));
+                }
+                // compact u8 results out of the u16 slots
+                PackedByteArray q; q.resize((int64_t)((size_t)info.xsize * info.ysize * 4));
+                const uint8_t *src8 = (const uint8_t *)px.ptr();
+                uint8_t *dst = q.ptrw();
+                for (size_t i = 0; i < npixels; i++)
+                    for (int ch = 0; ch < 3; ch++)
+                        dst[i * 4 + ch] = src8[i * chans * 2 + ch];
+                // alpha: high byte of the u16 alpha slot
+                for (size_t i = 0; i < npixels; i++)
+                    dst[i * 4 + 3] = (chans == 4) ? src8[(i * chans + 3) * 2] : 255;
+                Ref<Image> img8;
+                img8.instantiate();
+                img8->set_data((int)info.xsize, (int)info.ysize, false, Image::FORMAT_RGBA8, q);
+                if (img8.is_null()) return false;
+                _apply_orientation(img8, (int)info.orientation);
+                out.frames.push_back(img8);
+                if (info.have_animation && have_frame_header) {
+                    float tps = (info.animation.tps_denominator > 0)
+                        ? (float)info.animation.tps_numerator / (float)info.animation.tps_denominator
+                        : 10.0f;
+                    float dur = (tps > 0.0f) ? (float)fheader.duration / tps : 0.0f;
+                    out.frame_durations.push_back(dur);
+                    out.total_duration += dur;
+                }
+                decoded_any = true;
+                if (first_frame_only) return true;
+                continue;
+            }
             if (color_captured && !out.is_float) {
                 if (want16) {
                     extimg::transform_to_srgb(cs, px.ptrw(),

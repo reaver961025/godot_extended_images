@@ -56,6 +56,17 @@ if(GODOTCPP_PLATFORM STREQUAL "linux" AND NOT DEFINED EXTIMG_GLIBC_COMPAT)
     add_compile_options(-include ${CMAKE_SOURCE_DIR}/src/glibc_symver.h)
 endif()
 
+# v1.4.0 size reduction: compile every thirdparty TU (avif/jxl/heif/de265
+# and their C sources; NOT the dav1d asm, which ignores C flags) into
+# function-level sections, so the final link with -Wl,--gc-sections (set on
+# the extension target below) can discard unreachable code from the .so —
+# encoder paths, tools, skcms test hooks, unused code tables. No-op on
+# non-Linux; no API or behavior change.
+if(GODOTCPP_PLATFORM STREQUAL "linux")
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-ffunction-sections>)
+    add_compile_options($<$<COMPILE_LANGUAGE:C,CXX>:-fdata-sections>)
+endif()
+
 # 1. godot-cpp (master = Godot 4.7 API)
 set(GODOTCPP_PLATFORM ${GODOTCPP_PLATFORM} CACHE STRING "" FORCE)
 if(NOT DEFINED GODOTCPP_API_VERSION)
@@ -138,6 +149,7 @@ set(EXT_SRC
     src/glibc_compat.c
     src/register_types.cpp
     src/color_mgmt.cpp
+    src/tonemap.cpp
     src/image_decoders.cpp
     src/image_loader_avif.cpp
     src/image_loader_jxl.cpp
@@ -218,6 +230,14 @@ target_link_libraries(godot_extended_images PRIVATE
 
 if(GODOTCPP_PLATFORM STREQUAL "linux")
     target_link_libraries(godot_extended_images PRIVATE pthread)
+    # v1.4.0 size reduction: the thirdparty archives are compiled with
+    # function-level sections (flags injected before the add_subdirectory
+    # calls at the top), so the linker can garbage-collect every function
+    # no reachable symbol references (unused encoder paths, skcms test
+    # hooks, per-format code tables). Pure link-time optimization: no API
+    # or behavior change. strip --strip-debug already runs in
+    # scripts/build-linux.sh.
+    target_link_options(godot_extended_images PRIVATE -Wl,--gc-sections)
     # Bind references to our own definitions first: the .so statically packs
     # brotli/jxl/hwy/heif/de265 and their symbol names (BrotliDecoder*,
     # _kBrotliPrefixCodeRanges, …) must not be interposable by (or leak into)

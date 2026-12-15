@@ -222,6 +222,25 @@ bool color_source_is_srgb(const ColorSource &src) {
            fabsf(a.d - b.d) < 0.005f;
 }
 
+// v1.4.0: PQ or HLG for an HDR-flagged source. The CICP code (when the
+// source came from nclx), the explicit hlg flag (JXL structured profile),
+// or the skcms TRC type (when it came from an ICC profile) tell which
+// inverse OETF the tone map must apply.
+bool hdr_source_is_hlg(const ColorSource &src) {
+    if (!src.is_hdr) return false;
+    if (src.hlg) return true; // set by the JXL encoded-profile path
+    if (src.profile.has_CICP) {
+        // CICP.transfer_characteristics == 18 is HLG; 16 is PQ.
+        if (src.profile.CICP.transfer_characteristics == 18) return true;
+        if (src.profile.CICP.transfer_characteristics == 16) return false;
+    }
+    if (src.profile.has_trc) {
+        skcms_TFType t = skcms_TransferFunction_getType(&src.profile.trc[0].parametric);
+        if (t == skcms_TFType_HLG || t == skcms_TFType_HLGish) return true;
+    }
+    return false; // default: PQ (the most common HDR photo/video transfer)
+}
+
 // ------------------------------------------------------------
 // The transform
 // ------------------------------------------------------------

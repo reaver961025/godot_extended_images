@@ -37,6 +37,22 @@ Focus: stop throwing away information the formats can carry.
 - [ ] Animated AVIF and animated JXL: expose frames as an array or
       `AnimatedTexture`.
 
+## v1.4.0 (2026-12-15) — released
+
+- [x] Reduce binary size: function-level sections + linker
+      garbage-collection — release .so 8.9 MB → 7.6 MB (−15 %), zero pixel
+      regression, glibc gate unchanged (max GLIBC_2.29). (libsharpyuv stays
+      as-is: AVIF_LIBSHARPYUV=OFF is not a supported static path in this
+      libavif version.)
+- [x] Optional HDR tone mapping (`extended_images/hdr_tone_map`, default
+      false): PQ/HLG → 8-bit display-referred sRGB. Verified 0.4/255 worst
+      deviation on the PQ gradient (criterion ≤ 3/255).
+- [x] Universal Linux build — done in v1.3.1 (glibc 2.31 compat, see
+      docs/P5_GLIBC_COMPAT.md).
+- [ ] Submit to the Godot Asset Library (requires a godotengine.org
+      account from the maintainer — data prepared in the v1.4.0 release
+      notes).
+
 ## v1.3.0 (planned) — packaging
 
 - [ ] Reduce binary size (strip unused libjxl encoder paths, build

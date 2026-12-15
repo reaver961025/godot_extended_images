@@ -26,6 +26,7 @@ bool get_icc_conversion();
 struct ColorSource {
     bool valid = false;          // usable for a transform
     bool is_hdr = false;         // PQ/HLG source — leave pixels alone
+    bool hlg = false;            // v1.4.0: HLG (true) vs PQ (false) when is_hdr
     skcms_ICCProfile profile;    // parsed ICC or synthetic from CICP
 };
 
@@ -47,6 +48,11 @@ bool color_source_from_primaries(float rx, float ry, float gx, float gy,
 // True when src maps to sRGB within numerical tolerance (709 primaries are
 // identical to sRGB, sRGB transfer = sRGB) — callers can skip the transform.
 bool color_source_is_srgb(const ColorSource &src);
+
+// v1.4.0: for an HDR-flagged source (is_hdr), which transfer it carries.
+// PQ (CICP 16 / skcms TFType_PQ*) -> false; HLG (CICP 18 / HLG*) -> true.
+// Only meaningful when is_hdr is set.
+bool hdr_source_is_hlg(const ColorSource &src);
 
 // Transform npixels in place from src.profile to sRGB.
 // fmt selects the buffer layout (skcms_PixelFormat_RGB_888, RGBA_8888,

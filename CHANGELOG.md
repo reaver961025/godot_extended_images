@@ -3,6 +3,32 @@
 All notable changes to this project are documented in this file. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [1.4.0] - 2026-12-15
+
+### Added
+- **Optional HDR tone mapping** (`extended_images/hdr_tone_map`, default
+  `false`). PQ/HLG sources (AVIF 10/12-bit, JXL HDR) can now be mapped to
+  8-bit display-referred sRGB with a perceptual curve (PQ inverse OETF →
+  luminance normalized to a 100-nit SDR white → Reinhard shoulder → sRGB
+  encode) instead of being passed through with their coded transfer. The
+  v1.3 default behavior (16-bit pass-through, no conversion) is unchanged.
+  JXL HDR detection now also consults the structured color encoding
+  (`JxlDecoderGetColorAsEncodedProfile`), since pre-ICCv4.4 profiles —
+  including the identity-TRC profiles libjxl synthesizes for PQ/HLG —
+  cannot semantically signal HDR. Numerically verified against the
+  reference math on the PQ gradient: worst deviation 0.4/255 (criterion
+  ≤ 3/255), monotonic, no hard clipping.
+- **Linux binary size reduction** — thirdparty objects are now built with
+  function-level sections and the final link garbage-collects unreachable
+  code (`-ffunction-sections -fdata-sections` + `-Wl,--gc-sections`):
+  release .so 8.9 MB → 7.6 MB (−15 %) with byte-identical decode output
+  (14/14 PNG regression identical) and the glibc-2.31 compatibility gate
+  unchanged (max required GLIBC_2.29).
+
+### Changed
+- The AVIF orientation logic (irot/imir) was factored into a helper shared
+  by the regular and tone-mapped paths.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added

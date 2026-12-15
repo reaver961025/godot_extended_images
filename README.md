@@ -23,6 +23,9 @@ description (Display P3, BT.2020, gamma 2.2/2.8, …) are converted to sRGB
 with skcms, so photos render with correct colors; `ExtendedImageInfo`
 exposes the raw ICC bytes via `get_icc_profile()`, gated by
 `extended_images/icc_conversion` (default on). PQ/HLG HDR sources are
+  From v1.4.0 you can opt into HDR tone mapping with the
+  `extended_images/hdr_tone_map` setting (default off): PQ/HLG sources are
+  mapped to 8-bit display-referred sRGB instead of passing through.
 deliberately not converted (no tone mapping yet). On top of v1.2.x —
 fidelity: 16-bit/HDR output for AVIF and JXL (half-float `RGBH`/`RGBAH` or
 `RGB16`/`RGBA16`, gated by `extended_images/hdr_output`), EXIF orientation
