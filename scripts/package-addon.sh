@@ -16,12 +16,20 @@ cat > "$ADDON/INSTALL.md" <<'IEOF'
 3. `load("res://photo.avif")`, `.jxl`, `.heic`, `.heif`, `.qoi` all work.
 
 ## Supported formats
-| Ext | Format | Library |
-|-----|--------|---------|
-| .avif | AV1 Image | libavif + dav1d |
-| .jxl | JPEG XL | libjxl |
-| .heic/.heif | HEVC Image | libheif + libde265 |
-| .qoi | Quite OK Image | qoi (phoboslab) |
+| Ext | Format | Library | Decode | Encode |
+|-----|--------|---------|--------|--------|
+| .avif | AV1 Image | libavif + dav1d | yes | - |
+| .jxl | JPEG XL | libjxl | yes | **yes (v2)** |
+| .heic/.heif | HEVC Image | libheif + libde265 | yes | - |
+| .qoi | Quite OK Image | qoi (phoboslab) | yes | **yes (v2)** |
+
+## Encoding (v2.0.0)
+```gdscript
+ExtendedImageFormat.save_jxl(img, "user://photo.jxl")        # lossless
+ExtendedImageFormat.encode_jxl_to_buffer(img, 90, 7)          # lossy
+ExtendedImageFormat.save_qoi(img, "user://sprite.qoi")
+var anim = info.get_animated_texture()                        # ExtendedImageInfo
+```
 
 Built for Godot 4.3-4.7.
 IEOF

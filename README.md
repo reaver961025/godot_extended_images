@@ -18,19 +18,25 @@ FileSystem dock shows thumbnails, just like PNG.
 
 ## Status
 
+v2.0.0 — the add-on now WRITES, not just reads: JPEG XL and QOI encoders
+(`ExtendedImageFormat.encode_jxl_to_buffer / save_jxl`,
+`encode_qoi_to_buffer / save_qoi`) with bit-exact lossless round-trips on
+RGB8/RGBA8, RGB16/RGBA16 and RGBH/RGBAH (float HDR), plus
+`ExtendedImageInfo.get_animated_texture()` for ready-made `AnimatedTexture`s.
+Opaque JXL/QOI sources now decode as RGB8 (not force-fed RGBA8).
+
 v1.3.0 — color management: files carrying an ICC profile or CICP/nclx
 description (Display P3, BT.2020, gamma 2.2/2.8, …) are converted to sRGB
 with skcms, so photos render with correct colors; `ExtendedImageInfo`
 exposes the raw ICC bytes via `get_icc_profile()`, gated by
-`extended_images/icc_conversion` (default on). PQ/HLG HDR sources are
-  From v1.4.0 you can opt into HDR tone mapping with the
-  `extended_images/hdr_tone_map` setting (default off): PQ/HLG sources are
-  mapped to 8-bit display-referred sRGB instead of passing through.
-deliberately not converted (no tone mapping yet). On top of v1.2.x —
-fidelity: 16-bit/HDR output for AVIF and JXL (half-float `RGBH`/`RGBAH` or
-`RGB16`/`RGBA16`, gated by `extended_images/hdr_output`), EXIF orientation
-applied for AVIF/JXL/HEIC, and animations exposed through the
-`ExtendedImageInfo` class (all frames, per-frame durations, loop count).
+`extended_images/icc_conversion` (default on). From v1.4.0 you can opt into
+HDR tone mapping with the `extended_images/hdr_tone_map` setting (default
+off): PQ/HLG sources are mapped to 8-bit display-referred sRGB instead of
+passing through. On top of v1.2.x — fidelity: 16-bit/HDR output for AVIF and
+JXL (half-float `RGBH`/`RGBAH` or `RGB16`/`RGBA16`, gated by
+`extended_images/hdr_output`), EXIF orientation applied for AVIF/JXL/HEIC,
+and animations exposed through the `ExtendedImageInfo` class (all frames,
+per-frame durations, loop count).
 The extension compiles and links cleanly on Linux x86_64 for both
 template_debug and template_release (verified by full CMake + Ninja
 builds). Windows builds are produced by CI. See
@@ -189,6 +195,33 @@ Orientation (EXIF 1-8) stored in AVIF `irot`/`imir`, the JXL
 `orientation` field or the HEIC `irot`/`imir` properties is applied
 automatically to every frame — portrait photos from a phone now come out
 upright.
+
+## Encoding (v2.0.0)
+
+Godot's `ImageFormatSaver` cannot be extended from a GDExtension, so
+encoding is exposed through the `ExtendedImageFormat` class:
+
+```gdscript
+var img: Image = texture.get_image()
+
+# JPEG XL — lossless by default (quality=100), byte-exact round-trip
+var bytes := ExtendedImageFormat.encode_jxl_to_buffer(img)
+ExtendedImageFormat.save_jxl(img, "user://photo.jxl")           # to disk
+# lossy, visually lossless: quality 90 (d=1.0); effort 1..9 (default 5)
+var smaller := ExtendedImageFormat.encode_jxl_to_buffer(img, 90, 7)
+
+# QOI — 8-bit RGB/RGBA only, always lossless
+ExtendedImageFormat.save_qoi(img, "user://sprite.qoi")
+
+# animated sources -> AnimatedTexture in one call
+var info := ExtendedImageInfo.new()
+info.load_file("res://assets/images/jxl_animated_traffic.jxl")
+var anim: AnimatedTexture = info.get_animated_texture()
+```
+
+Supported inputs: `RGB8/RGBA8`, `RGB16/RGBA16`, `RGBH/RGBAH` (JXL, the
+float-HDR paths encode lossless), `RGB8/RGBA8` (QOI). Other formats are
+refused with a printed error — convert first (`img.convert(Image.FORMAT_RGBA8, false)`).
 
 ## Color management (v1.3.0)
 

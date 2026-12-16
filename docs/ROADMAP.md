@@ -9,6 +9,23 @@ of the v1.0.0 known limitations, see
 - Initial public release. AVIF / JXL / HEIC / QOI loading, editor previews,
   CMake build for Linux / Windows / macOS, CI with releases.
 
+## v2.0.0 (2026-12-15) — released
+
+- Encoding: JPEG XL (lossless bit-exact incl. float HDR, or perceptual
+  quality 0..99 with effort 1..9) and QOI, via the `ExtendedImageFormat`
+  class (Godot exposes no saver extension point to GDExtensions).
+- `ExtendedImageInfo.get_animated_texture()`.
+- JXL/QOI opaque sources decode as RGB8 (no synthetic alpha channel).
+- Linux release .so stays on the glibc 2.29 floor with the encoder in.
+
+## v2.1.0 (planned) — write side, deeper
+
+- [ ] AVIF encoding (needs a real AV1 encoder: libaom or SVT-Av1;
+      size trade-off to be measured before bundling).
+- [ ] Animated JXL encoding (frames + durations + loops in one file).
+- [ ] ICC profile passthrough on encode (embed the Image's profile when
+      the caller provides one).
+
 ## v1.1.0 (planned) — security & robustness
 
 Focus: harden the decoding path so untrusted images can be processed

@@ -3,6 +3,42 @@
 All notable changes to this project are documented in this file. The format
 is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [2.0.0] - 2026-12-15
+
+### Added — the add-on learns to WRITE
+- **JPEG XL encoder** (`ExtendedImageFormat`):
+  `encode_jxl_to_buffer(image, quality := 100, effort := 5)` and
+  `save_jxl(image, path, quality, effort)`. quality 100 = bit-exact
+  lossless (d=0, uses_original_profile); below that, perceptual distance
+  d = (100-q)/10 (q=90 -> d=1.0, "visually lossless"). Accepts every
+  layout the decoder produces: RGB8/RGBA8, RGB16/RGBA16 and RGBH/RGBAH
+  (float HDR — always encoded lossless). Godot exposes no
+  ImageFormatSaverExtension to GDExtensions, so saving lives on this
+  dedicated class.
+- **QOI encoder**: `encode_qoi_to_buffer(image)` / `save_qoi(image, path)`
+  (RGB8/RGBA8, byte-exact round-trip).
+- **`ExtendedImageInfo.get_animated_texture()`**: builds a ready-to-use
+  `AnimatedTexture` from decoded AVIF/JXL animations — per-frame
+  durations applied, loop count set.
+- glibc symver entries for the encoder's double-precision math (hypot,
+  fmod) — the Linux release .so keeps its glibc 2.29 floor.
+
+### Changed — decoders honor the source's alpha
+- JXL and QOI: opaque sources now decode as **RGB8** instead of always
+  RGBA8 (25% less VRAM for opaque art, and format-exact round-trips with
+  the new encoders). Sources WITH alpha still decode as RGBA8 as before.
+- Linux release .so: 7.6 MB -> ~11.1 MB with the encoder linked in
+  (~+46%; JXL encode at effort 5 included). gc-sections keeps the
+  decoder-only paths as tight as before.
+
+### Verified
+- Round-trip suite 14/14: JXL lossless byte-exact on all six formats,
+  QOI byte-exact, lossy q=90 sanity on smooth gradients, file helpers,
+  AnimatedTexture build.
+- Color-management regression: 14/14 unchanged (P3/BT.2020 vs lcms,
+  HDR untouched, nclx identity).
+- `check-linux-compat`: no UND GLIBC > 2.31; max required GLIBC_2.29.
+
 ## [1.4.0] - 2026-12-15
 
 ### Added
