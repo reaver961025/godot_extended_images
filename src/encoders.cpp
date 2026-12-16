@@ -7,6 +7,7 @@
 #include <jxl/encode_cxx.h>
 
 #include <cstring>
+#include <cstdlib>
 #include <cmath>
 #include <vector>
 
