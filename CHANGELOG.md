@@ -32,9 +32,10 @@ is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
   decoder-only paths as tight as before.
 
 ### Verified
-- Round-trip suite 14/14: JXL lossless byte-exact on all six formats,
+- Round-trip suite 16/16: JXL lossless byte-exact on all six formats,
   QOI byte-exact, lossy q=90 sanity on smooth gradients, file helpers,
-  AnimatedTexture build.
+  AnimatedTexture build (frames + durations verified on a real animated
+  JXL).
 - Color-management regression: 14/14 unchanged (P3/BT.2020 vs lcms,
   HDR untouched, nclx identity).
 - `check-linux-compat`: no UND GLIBC > 2.31; max required GLIBC_2.29.

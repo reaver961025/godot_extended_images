@@ -124,10 +124,26 @@ jobs:
           name: godot_extended_images_addon
           path: download/godot_extended_images_addon.zip
 
+      - name: Extract release notes from CHANGELOG
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          tag="${GITHUB_REF#refs/tags/}"
+          ver="${tag#v}"
+          awk -v ver="$ver" '
+            BEGIN { h = "## [" ver "]" }
+            index($0, h) == 1 {on=1; next}
+            on && index($0, "## [") == 1 {exit}
+            on {print}
+          ' CHANGELOG.md > release-notes.md
+          # fallback: nunca publicar un body vacío
+          [ -s release-notes.md ] || { echo "Release $tag" > release-notes.md; }
+          head -5 release-notes.md
+
       - name: Attach binaries to tag release
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
         with:
+          body_path: release-notes.md
           files: |
             download/godot_extended_images_addon.zip
             release-bin/*
