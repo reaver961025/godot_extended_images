@@ -33,6 +33,7 @@ TARGETS = {
     "dlsym": "GLIBC_2.2.5",
     "dlerror": "GLIBC_2.2.5",
     "pthread_attr_setstacksize": "GLIBC_2.2.5",
+    "pthread_attr_getstacksize": "GLIBC_2.2.5",  # libaom (v2.1.0)
     "pthread_create": "GLIBC_2.2.5",
     "pthread_detach": "GLIBC_2.2.5",
     "pthread_getspecific": "GLIBC_2.2.5",

@@ -263,6 +263,10 @@ if (WITH_FUZZERS)
   add_subdirectory (fuzzing)
 endif()
 
+# Vendored-patch (godot_extended_images): guard the "dist" target -
+# vendored libaom defines the same name and CMake forbids duplicate
+# custom targets (CMP0002).
+if(NOT TARGET dist)
 add_custom_target(dist
   COMMAND git archive --format=tar.gz --worktree-attributes
     --prefix=${PROJECT_NAME}-${PROJECT_VERSION}/
@@ -270,3 +274,4 @@ add_custom_target(dist
   WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
   COMMENT "Creating source tarball ${PROJECT_NAME}-${PROJECT_VERSION}.tar.gz"
 )
+endif()

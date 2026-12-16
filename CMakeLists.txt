@@ -74,9 +74,42 @@ if(NOT DEFINED GODOTCPP_API_VERSION)
 endif()
 add_subdirectory(thirdparty/godot-cpp)
 
-# 2. libavif + dav1d
+# 2. libaom v3.15.3 — AV1 encoder (vendored source, BSD-3). Built C-only
+# (AOM_TARGET_CPU=generic, same spirit as AVIF_DAV1D_DISABLE_ASM): no
+# nasm/yasm dependency on any machine; SIMD speed loss is irrelevant for
+# sprite/texture-sized images. Decode stays on dav1d.
+set(AOM_TARGET_CPU "generic" CACHE STRING "" FORCE)
+set(ENABLE_DOCS OFF CACHE BOOL "" FORCE)
+set(ENABLE_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(ENABLE_TOOLS OFF CACHE BOOL "" FORCE)
+set(ENABLE_TESTS OFF CACHE BOOL "" FORCE)
+set(ENABLE_TESTDATA OFF CACHE BOOL "" FORCE)
+set(ENABLE_APPS OFF CACHE BOOL "" FORCE)
+set(ENABLE_WERROR OFF CACHE BOOL "" FORCE)
+# aom cache-writes -D_LARGEFILE_SOURCE / -D_FILE_OFFSET_BITS=64 into the
+# GLOBAL CMAKE_C_FLAGS_<CONFIG> variables (aom_configure.cmake tests them
+# for every config). Restore the pre-aom values so every other target
+# keeps the exact flags v1.x/v2.0 were validated with — under LFS the
+# glibc headers redirect fstat -> fstat64 and glibc_compat.c's shims
+# collide. On 64-bit hosts dropping LFS for aom itself is a no-op
+# (off_t is already 64-bit there).
+set(_pre_aom_c_flags "${CMAKE_C_FLAGS}")
+foreach(_aom_cfg DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+    set(_pre_aom_c_${_aom_cfg} "${CMAKE_C_FLAGS_${_aom_cfg}}")
+endforeach()
+add_subdirectory(thirdparty/aom)
+set(CMAKE_C_FLAGS "${_pre_aom_c_flags}")
+foreach(_aom_cfg DEBUG RELEASE RELWITHDEBINFO MINSIZEREL)
+    set(CMAKE_C_FLAGS_${_aom_cfg} "${_pre_aom_c_${_aom_cfg}}" CACHE STRING "" FORCE)
+endforeach()
+unset(_pre_aom_c_flags)
+unset(_pre_aom_c_flags CACHE)
+
+# 3. libavif + dav1d
 set(AVIF_CODEC_DAV1D "LOCAL" CACHE STRING "" FORCE)
-set(AVIF_CODEC_AOM "OFF" CACHE STRING "" FORCE)
+set(AVIF_CODEC_AOM "SYSTEM" CACHE STRING "" FORCE)
+set(AVIF_CODEC_AOM_DECODE OFF CACHE BOOL "" FORCE)
+set(AVIF_CODEC_AOM_ENCODE ON CACHE BOOL "" FORCE)
 set(AVIF_CODEC_LIBGAV1 "OFF" CACHE STRING "" FORCE)
 set(AVIF_CODEC_RAV1E "OFF" CACHE STRING "" FORCE)
 set(AVIF_CODEC_SVT "OFF" CACHE STRING "" FORCE)
@@ -109,6 +142,13 @@ set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(JPEGXL_ENABLE_SKCMS ON CACHE BOOL "" FORCE)
 set(JPEGXL_ENABLE_VIEWERS OFF CACHE BOOL "" FORCE)
 add_subdirectory(thirdparty/libjxl)
+# The brotli vendored tree unconditionally builds its CLI tool (brotli.c);
+# nothing in the add-on needs it and it is the only TU that fails strict
+# C11 (fdopen). Keep it out of the default build; the brotli LIB archives
+# (brotlienc/dec/common) are unaffected.
+if(TARGET brotli)
+    set_target_properties(brotli PROPERTIES EXCLUDE_FROM_ALL 1)
+endif()
 
 # 4. libde265 (HEVC decoder for libheif)
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
@@ -161,6 +201,7 @@ set(EXT_SRC
     src/extended_image_info.cpp
 src/extended_image_format.cpp
 src/encoders.cpp
+src/avif_encoder.cpp
 )
 
 set(_ext_suffix "")
@@ -216,6 +257,7 @@ set(_lib_suf ".a")
 target_link_libraries(godot_extended_images PRIVATE
     godot-cpp
     avif
+    aom
     heif
     de265
     ${_jxl_build_lib_dir}/libjxl${_lib_suf}
