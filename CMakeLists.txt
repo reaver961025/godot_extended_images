@@ -129,9 +129,11 @@ else()
 endif()
 add_subdirectory(thirdparty/libavif)
 # libavif's aom codec wrapper (codec_aom.c) needs aom's public headers.
-# On Windows the aom target's INTERFACE include dirs do not reach it, so
-# point it at the vendored tree explicitly (harmless on Linux).
-target_include_directories(avif_obj PRIVATE "${CMAKE_SOURCE_DIR}/thirdparty/aom/include")
+# The vendored source layout keeps them under thirdparty/aom/aom/ (the
+# include/ dir only materialises at install time), and on Windows the aom
+# target's INTERFACE include dirs do not reach libavif's object library.
+# Add the source-tree path explicitly (harmless on Linux).
+target_include_directories(avif_obj PRIVATE "${CMAKE_SOURCE_DIR}/thirdparty/aom")
 
 
 # 3. libjxl
