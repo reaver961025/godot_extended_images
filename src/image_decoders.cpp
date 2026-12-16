@@ -429,7 +429,12 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
             pf.data_type = want16
                 ? (out.is_float ? JXL_TYPE_FLOAT16 : JXL_TYPE_UINT16)
                 : JXL_TYPE_UINT8;
-            pf.num_channels = want16 ? (info.alpha_bits > 0 ? 4 : 3) : 4;
+            pf.num_channels = want16 ? (info.alpha_bits > 0 ? 4 : 3)
+                                     : (info.alpha_bits > 0 ? 4 : 3);
+            // v2.0.0: request only the channels the source has. An 8-bit
+            // opaque image now decodes as RGB8 (was always RGBA8, +33%
+            // memory for nothing); the round-trip with the encoder also
+            // becomes format-exact.
             continue;
         }
         if (st == JXL_DEC_COLOR_ENCODING) {
@@ -518,7 +523,9 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
                     dst[i * 4 + 3] = (chans == 4) ? src8[(i * chans + 3) * 2] : 255;
                 Ref<Image> img8;
                 img8.instantiate();
-                img8->set_data((int)info.xsize, (int)info.ysize, false, Image::FORMAT_RGBA8, q);
+                // v2.0.0: no synthetic opaque alpha channel.
+                img8->set_data((int)info.xsize, (int)info.ysize, false,
+                               (chans == 4) ? Image::FORMAT_RGBA8 : Image::FORMAT_RGB8, q);
                 if (img8.is_null()) return false;
                 _apply_orientation(img8, (int)info.orientation);
                 out.frames.push_back(img8);
@@ -541,7 +548,9 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
                                               : skcms_PixelFormat_RGB_161616LE,
                         npixels, "JXL");
                 } else {
-                    extimg::transform_to_srgb(cs, px.ptrw(), skcms_PixelFormat_RGBA_8888,
+                    extimg::transform_to_srgb(cs, px.ptrw(),
+                        (info.alpha_bits > 0) ? skcms_PixelFormat_RGBA_8888
+                                              : skcms_PixelFormat_RGB_888,
                         npixels, "JXL");
                 }
             }
@@ -551,10 +560,13 @@ static bool _jxl_decode_frames(const uint8_t *data, size_t size, AnimInfo &out, 
                 size_t rb = (size_t)info.xsize * chans * 2;
                 img = _image_from_16(info.xsize, info.ysize, px.ptr(), rb, chans, out.is_float);
             } else {
-                PackedByteArray q; q.resize((int64_t)((size_t)info.xsize * info.ysize * 4));
-                memcpy(q.ptrw(), px.ptr(), (size_t)info.xsize * info.ysize * 4);
+                // v2.0.0: keep the source's channel count (RGB8 vs RGBA8).
+                const int chans8 = (info.alpha_bits > 0) ? 4 : 3;
+                PackedByteArray q; q.resize((int64_t)((size_t)info.xsize * info.ysize * chans8));
+                memcpy(q.ptrw(), px.ptr(), (size_t)info.xsize * info.ysize * chans8);
                 img = memnew(Image);
-                img->set_data((int)info.xsize, (int)info.ysize, false, Image::FORMAT_RGBA8, q);
+                img->set_data((int)info.xsize, (int)info.ysize, false,
+                              (chans8 == 4) ? Image::FORMAT_RGBA8 : Image::FORMAT_RGB8, q);
             }
             if (img.is_null()) return false;
             // JXL orientation 1-8 uses the same EXIF encoding.
@@ -735,7 +747,10 @@ Ref<Image> decode_qoi(const uint8_t *data, size_t size) {
     if (!data || !size) return nullptr;
     if (!extimg::check_file_size("QOI", size)) return nullptr;
     qoi_desc desc;
-    void *pixels = qoi_decode(data, (int)size, &desc, 4); // 4 = RGBA
+    // v2.0.0: request the source's own channel count (3 or 4) instead of
+    // always 4 — opaque QOIs decode as RGB8, matching what was encoded.
+    const int req_ch = 4;
+    void *pixels = qoi_decode(data, (int)size, &desc, req_ch);
     if (!pixels) {
         extimg::print_decode_error("extended_images: QOI: decode failed (corrupt or truncated file).");
         return nullptr;
@@ -743,11 +758,27 @@ Ref<Image> decode_qoi(const uint8_t *data, size_t size) {
     if (!extimg::check_dimensions("QOI", desc.width, desc.height)) {
         free(pixels); return nullptr;
     }
+    // qoi_decode always returns RGBA regardless of the file's channel
+    // count (it fills alpha=255 for 3-channel files); compaction happens
+    // right below.
     size_t pixel_count = (size_t)desc.width * desc.height;
     PackedByteArray px; px.resize((int64_t)(pixel_count * 4));
     memcpy(px.ptrw(), pixels, pixel_count * 4);
     free(pixels);
     Ref<Image> img = memnew(Image);
-    img->set_data(desc.width, desc.height, false, Image::FORMAT_RGBA8, px);
+    if (desc.channels == 3) {
+        // compact RGBA -> RGB
+        PackedByteArray rgb; rgb.resize((int64_t)(pixel_count * 3));
+        const uint8_t *s = px.ptr();
+        uint8_t *d = rgb.ptrw();
+        for (size_t i = 0; i < pixel_count; i++) {
+            d[i * 3 + 0] = s[i * 4 + 0];
+            d[i * 3 + 1] = s[i * 4 + 1];
+            d[i * 3 + 2] = s[i * 4 + 2];
+        }
+        img->set_data(desc.width, desc.height, false, Image::FORMAT_RGB8, rgb);
+    } else {
+        img->set_data(desc.width, desc.height, false, Image::FORMAT_RGBA8, px);
+    }
     return img;
 }

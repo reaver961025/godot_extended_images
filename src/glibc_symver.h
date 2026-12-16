@@ -12,6 +12,12 @@
 __asm__(".symver dlsym,dlsym@GLIBC_2.2.5");
 __asm__(".symver dlerror,dlerror@GLIBC_2.2.5");
 __asm__(".symver hypotf,hypotf@GLIBC_2.2.5");
+/* v2.0.0: the libjxl ENCODER pulls double-precision math with the host's
+ * default tags (hypot@2.35, fmod@2.38 on modern runners); retag them so
+ * the release .so keeps loading on glibc 2.29-2.31 hosts. */
+__asm__(".symver hypot,hypot@GLIBC_2.2.5");
+__asm__(".symver fmod,fmod@GLIBC_2.2.5");
+__asm__(".symver fmodf,fmodf@GLIBC_2.2.5");
 __asm__(".symver pthread_attr_setstacksize,pthread_attr_setstacksize@GLIBC_2.2.5");
 __asm__(".symver pthread_create,pthread_create@GLIBC_2.2.5");
 __asm__(".symver pthread_detach,pthread_detach@GLIBC_2.2.5");

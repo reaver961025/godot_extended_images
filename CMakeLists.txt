@@ -159,6 +159,8 @@ set(EXT_SRC
     src/editor_preview_generator_extended.cpp
     src/extended_images_editor_plugin.cpp
     src/extended_image_info.cpp
+src/extended_image_format.cpp
+src/encoders.cpp
 )
 
 set(_ext_suffix "")

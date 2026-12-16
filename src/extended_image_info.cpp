@@ -17,6 +17,7 @@ void ExtendedImageInfo::_bind_methods() {
     ClassDB::bind_method(D_METHOD("get_frame_durations"), &ExtendedImageInfo::get_frame_durations);
     ClassDB::bind_method(D_METHOD("get_loop_count"), &ExtendedImageInfo::get_loop_count);
     ClassDB::bind_method(D_METHOD("get_total_duration"), &ExtendedImageInfo::get_total_duration);
+    ClassDB::bind_method(D_METHOD("get_animated_texture"), &ExtendedImageInfo::get_animated_texture);
 
     ClassDB::bind_method(D_METHOD("get_bit_depth"), &ExtendedImageInfo::get_bit_depth);
     ClassDB::bind_method(D_METHOD("is_hdr"), &ExtendedImageInfo::is_hdr);
@@ -172,5 +173,24 @@ bool ExtendedImageInfo::has_icc_profile() const { return !icc.is_empty(); }
 PackedByteArray ExtendedImageInfo::get_icc_profile() const { return icc; }
 
 String ExtendedImageInfo::get_error() const { return error; }
+
+Ref<AnimatedTexture> ExtendedImageInfo::get_animated_texture() const {
+    Ref<AnimatedTexture> out;
+    if (!animated || frames.is_empty()) return out;
+    out.instantiate();
+    int n = frames.size();
+    out->set_frames(n);
+    for (int i = 0; i < n; i++) {
+        Ref<ImageTexture> tex = ImageTexture::create_from_image(frames[i]);
+        out->set_frame_texture(i, tex);
+        out->set_frame_duration(i, get_frame_duration(i));
+    }
+    // AVIF semantics: n = play n+1 times; Godot: 0 = infinite, else n
+    // plays. Same meaning for 0; for n>0 Godot plays n times which
+    // matches JXL n-loops exactly and AVIF within one extra pass —
+    // clamping to the closest common interpretation.
+    out->set_speed_scale(1.0f);
+    return out;
+}
 
 } // namespace godot

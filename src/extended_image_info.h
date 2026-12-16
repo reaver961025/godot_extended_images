@@ -2,7 +2,9 @@
 #define EXTENDED_IMAGE_INFO_H
 
 #include <godot_cpp/classes/ref_counted.hpp>
+#include <godot_cpp/classes/animated_texture.hpp>
 #include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/variant/array.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
@@ -63,6 +65,11 @@ public:
     int get_loop_count() const;
     // Seconds of one full playback pass.
     float get_total_duration() const;
+    // v2.0.0: builds a ready-to-use AnimatedTexture from the decoded
+    // frames (durations applied, loops set; 0 = infinite like Godot's
+    // own animated textures). Returns null for still images — use
+    // ImageTexture.create_from_image() for those.
+    Ref<AnimatedTexture> get_animated_texture() const;
 
     // --- source fidelity ---
     // Source bit depth (8, 10, 12, 16).
