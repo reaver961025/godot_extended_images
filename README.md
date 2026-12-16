@@ -6,17 +6,23 @@
 Godot 4.3–4.7 **GDExtension** that adds native loading of modern image
 formats not supported by the engine out of the box:
 
-| Format | Extension(s)        | Decoder            |
-|--------|---------------------|--------------------|
-| AVIF   | `.avif`             | libavif + dav1d    |
-| JPEG XL| `.jxl`              | libjxl             |
-| HEIC   | `.heic` / `.heif`   | libheif + libde265 |
-| QOI    | `.qoi`              | qoi (header)       |
+| Format  | Extension(s)      | Decoder              | Encoder            |
+|---------|-------------------|----------------------|--------------------|
+| AVIF    | `.avif`           | libavif + dav1d      | **v2.1: libaom**   |
+| JPEG XL | `.jxl`            | libjxl               | **v2: libjxl**     |
+| HEIC    | `.heic` / `.heif` | libheif + libde265   | -                  |
+| QOI     | `.qoi`            | qoi (header)         | **v2: qoi**        |
 
 Once installed, `load("res://photo.heic")` works in GDScript and the
 FileSystem dock shows thumbnails, just like PNG.
 
 ## Status
+
+v2.1.0 — all the encoders: AVIF encode (vendored libaom, still + animated,
+lossless pixel-exact at quality 100 via YUV 4:4:4 identity), animated JPEG
+XL encode, and ICC passthrough on encode for JXL and AVIF.
+`ExtendedImageFormat` now has 10 methods; loops semantics match
+`ExtendedImageInfo.loop_count` on decode.
 
 v2.0.0 — the add-on now WRITES, not just reads: JPEG XL and QOI encoders
 (`ExtendedImageFormat.encode_jxl_to_buffer / save_jxl`,
@@ -210,8 +216,24 @@ ExtendedImageFormat.save_jxl(img, "user://photo.jxl")           # to disk
 # lossy, visually lossless: quality 90 (d=1.0); effort 1..9 (default 5)
 var smaller := ExtendedImageFormat.encode_jxl_to_buffer(img, 90, 7)
 
+# AVIF (v2.1) — quality 90 lossy, speed 6; quality 100 = pixel-exact lossless
+var avif := ExtendedImageFormat.encode_avif_to_buffer(img, 90, 6)
+ExtendedImageFormat.save_avif(img, "user://photo.avif", 100, 6)
+
 # QOI — 8-bit RGB/RGBA only, always lossless
 ExtendedImageFormat.save_qoi(img, "user://sprite.qoi")
+
+# Animated files (v2.1) — durations in ms per frame; loops: 0 = infinite,
+# N = play N+1 times (same number ExtendedImageInfo.loop_count reads back)
+var frames: Array[Image] = [frame0, frame1, frame2]
+var durs := PackedFloat64Array([100.0, 150.0, 250.0])
+ExtendedImageFormat.save_animated_avif(frames, "user://anim.avif", durs, 0, 90, 6)
+ExtendedImageFormat.save_animated_jxl(frames, "user://anim.jxl", durs, 0, 100, 5)
+
+# Embed an ICC profile on encode (JXL and AVIF; reads back via
+# ExtendedImageInfo.get_icc_profile() byte-identical)
+var icc := FileAccess.get_file_as_bytes("res://assets/profiles/display_p3.icc")
+ExtendedImageFormat.save_jxl(img, "user://photo.jxl", 100, 5, icc)
 
 # animated sources -> AnimatedTexture in one call
 var info := ExtendedImageInfo.new()

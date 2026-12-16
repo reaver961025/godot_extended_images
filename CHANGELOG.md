@@ -1,7 +1,45 @@
-# Changelog
+## [2.1.0] - 2026-12-16
 
-All notable changes to this project are documented in this file. The format
-is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
+### Added — all the encoders
+- **AVIF encoding** via the vendored **libaom 3.15.3** (BSD-3; added to
+  thirdparty/ as C-only build — no nasm/yasm needed anywhere; decode stays
+  on dav1d):
+  `ExtendedImageFormat.encode_avif_to_buffer(image, quality := 90, speed := 6, icc)`
+  and `save_avif`. quality 100 = pixel-exact lossless: YUV 4:4:4 with the
+  IDENTITY matrix (the AV1 planes ARE the RGB samples, full range), so an
+  encode→decode round-trip preserves bytes and alpha exactly. Below 100 the
+  quality maps to libavif's 0..100 scale; speed 0..10 (10 fastest).
+- **Animated AVIF encoding**:
+  `encode_animated_avif_to_buffer(frames, durations_ms, loops, quality, speed, icc)`
+  — timescale 1000 (durations are milliseconds), loops: 0 = infinite,
+  N = play N+1 times (matches `ExtendedImageInfo.loop_count` on decode).
+- **Animated JPEG XL encoding**:
+  `encode_animated_jxl_to_buffer(frames, durations_ms, loops, quality, effort, icc)`
+  — lossless multi-frame (byte-exact per frame incl. float HDR), per-frame
+  durations in ms, JXL num_loops semantics.
+- **ICC passthrough on encode** for JXL and AVIF (optional `icc` argument,
+  PackedByteArray): the profile is embedded verbatim
+  (`JxlEncoderSetICCProfile` / AVIF icc box) and reads back byte-identical
+  via `ExtendedImageInfo.get_icc_profile()`.
+- New file helpers: `save_animated_jxl`, `save_animated_avif`. The
+  `ExtendedImageFormat` API grows from 4 to 10 methods.
+
+### Changed
+- Linux release .so: 11.1 MB → 16.0 MB (+44%) with libaom linked in
+  (C-only build; gc-sections keeps the aom decoder out — encode paths
+  only). glibc floor verified UNCHANGED at 2.29 despite libaom: the retag
+  table gained pthread_attr_getstacksize@2.2.5 and glibc_compat.c gained a
+  pthread_setname_np shim (prctl) plus an LFS-safe fstat/fstat64 pair —
+  aom's build cache-forces -D_FILE_OFFSET_BITS=64 project-wide.
+- Windows release DLL grows accordingly (CI builds it from the same source).
+
+### Verified
+- v2.1.0 round-trip suite: AVIF lossy sanity, AVIF lossless RGB8/RGBA8
+  byte-exact, AVIF animated (frames + durations + loops readback), AVIF and
+  JXL ICC byte-identical, JXL animated lossless (data + durations + loops),
+  save helpers.
+- v2.0.0 suite: 16/16 unchanged.
+- `check-linux-compat`: no UND GLIBC > 2.31; max required GLIBC_2.29.
 
 ## [2.0.0] - 2026-12-15
 
