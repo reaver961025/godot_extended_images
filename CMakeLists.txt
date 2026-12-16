@@ -128,6 +128,11 @@ else()
     set(AVIF_DAV1D_ENABLE_ASM "true" CACHE STRING "" FORCE)
 endif()
 add_subdirectory(thirdparty/libavif)
+# libavif's aom codec wrapper (codec_aom.c) needs aom's public headers.
+# On Windows the aom target's INTERFACE include dirs do not reach it, so
+# point it at the vendored tree explicitly (harmless on Linux).
+target_include_directories(avif_obj PRIVATE "${CMAKE_SOURCE_DIR}/thirdparty/aom/include")
+
 
 # 3. libjxl
 set(JPEGXL_ENABLE_TOOLS OFF CACHE BOOL "" FORCE)
