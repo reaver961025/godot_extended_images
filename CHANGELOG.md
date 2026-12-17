@@ -104,6 +104,26 @@
 - The AVIF orientation logic (irot/imir) was factored into a helper shared
   by the regular and tone-mapped paths.
 
+## [1.3.1] - 2026-12-13
+
+### Fixed
+- **Universal Linux build (glibc 2.31+, Debian 11 / Ubuntu 20.04)**: the
+  v1.3.0 release .so failed to load on glibc 2.31 with
+  `version GLIBC_2.34 not found` (refs dragged in by the CI-built
+  libstdc++.a/libgcc_eh.a/dav1d: pthread_*@2.34, __libc_single_threaded@2.32,
+  arc4random@2.36, __isoc23_strtol@2.38, fstat@2.33, _dl_find_object@2.35).
+  Three-part fix: weak shims for the symbols 2.31 lacks
+  (`src/glibc_compat.c`), forced historical symbol versions at compile
+  time (`src/glibc_symver.h` via `-include`) and post-link version retag
+  (`scripts/retag_glibc.py`, wired into `scripts/build-linux.sh`);
+  `-Wl,-Bsymbolic` keeps the packed brotli/jxl/hwy symbols
+  non-interposable. Windows DLL import baseline unchanged (UCRT).
+- Full diagnosis and verification notes: `docs/P5_GLIBC_COMPAT.md`
+  (dlopen RTLD_GLOBAL OK, entry point exported, zero UND GLIBC > 2.31,
+  gate `scripts/check-linux-compat.sh`; the glibc floor is now **2.29**).
+  Shipped originally as the v1.3.1-compat zip; tagged retroactively on
+  2026-12-17.
+
 ## [1.3.0] - 2026-11-29
 
 ### Added
