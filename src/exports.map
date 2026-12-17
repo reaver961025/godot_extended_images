@@ -1,0 +1,6 @@
+{
+  global:
+    extended_images_library_init;
+  local:
+    *;
+};

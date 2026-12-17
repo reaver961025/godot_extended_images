@@ -18,10 +18,13 @@ FileSystem dock shows thumbnails, just like PNG.
 
 ## Status
 
-v2.1.0 — all the encoders: AVIF encode (vendored libaom, still + animated,
-lossless pixel-exact at quality 100 via YUV 4:4:4 identity), animated JPEG
-XL encode, and ICC passthrough on encode for JXL and AVIF.
-`ExtendedImageFormat` now has 10 methods; loops semantics match
+v2.2.0 — minimal export surface: both binaries now export only the
+GDExtension entry point (the Windows DLL shipped 294 thirdparty symbols
+before; the Linux .so packed 318 in its dynamic table). Same encoders as
+v2.1.0 — AVIF encode (vendored libaom, still + animated, lossless
+pixel-exact at quality 100 via YUV 4:4:4 identity), animated JPEG XL
+encode, ICC passthrough on encode for JXL and AVIF.
+`ExtendedImageFormat` has 10 methods; loops semantics match
 `ExtendedImageInfo.loop_count` on decode.
 
 v2.0.0 — the add-on now WRITES, not just reads: JPEG XL and QOI encoders

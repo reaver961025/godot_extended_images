@@ -8,11 +8,15 @@ SO="${1:?uso: check_compat.sh <lib>.so}"
 fail=0
 
 echo "── 1) UND con GLIBC > 2.31 ──"
-bad=$(readelf -sW --dyn-syms "$SO" | awk '$7=="UND"' | grep -E "GLIBC_2\.(3[2-9]|4[0-9])" | grep -v "corrupt" || true)
+# OJO: readelf -s (implícito en -sW) GANA sobre --dyn-syms y lista también el
+# .symtab completo (~100k símbolos locales estáticos que no afectan la carga),
+# dando falsos FALLO en el build debug. Solo --dyn-syms (+ --wide para formato
+# ancho) lee la tabla dinámica real.
+bad=$(readelf --wide --dyn-syms "$SO" | awk '$7=="UND"' | grep -E "GLIBC_2\.(3[2-9]|4[0-9])" | grep -v "corrupt" || true)
 if [[ -n "$bad" ]]; then echo "FALLO:"; echo "$bad"; fail=1; else echo "OK (ninguna)"; fi
 
 echo "── 2) GLIBC máxima requerida ──"
-readelf -sW --dyn-syms "$SO" | awk '$7=="UND"' | grep -oE "GLIBC_[0-9.]+" | sort -uV | tail -1
+readelf --wide --dyn-syms "$SO" | awk '$7=="UND"' | grep -oE "GLIBC_[0-9.]+" | sort -uV | tail -1
 
 echo "── 3) dlopen ──"
 python3 - "$SO" <<'EOF'

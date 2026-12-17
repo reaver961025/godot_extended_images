@@ -1,3 +1,31 @@
+## [2.2.0] - 2026-12-17
+
+### Changed — minimal export surface (hygiene, no behavior change)
+- **Windows DLL: 295 dynamic exports → exactly 1** (`extended_images_library_init`).
+  Root cause found and verified: libheif defines `LIBHEIF_EXPORTS` PUBLIC even
+  for its static build, so under MinGW every public header expanded to
+  `__declspec(dllexport)` and libheif's objects carried 294 `-export:heif_*`
+  drectve directives. Those are explicit PE exports — no module .def nor
+  `--exclude-all-symbols` can remove them afterwards (both approaches were
+  tried and measured ineffective) — and they also force-pull every member of
+  the archive into the DLL. Fix: define `LIBHEIF_STATIC_BUILD`, the
+  upstream-sanctioned knob in `heif_export.h` that skips the whole
+  dllexport/dllimport branch, via a directory-scoped `add_compile_definitions`
+  right before `add_subdirectory(thirdparty/libheif)`. A new
+  `src/module.def` listing only the entry point additionally disables
+  MinGW's auto-export for everything else. Import baseline unchanged
+  (KERNEL32 + UCRT only).
+- **Linux .so: the dynamic table now exports exactly the GDExtension entry
+  point.** A linker version script (`src/exports.map`) hides every packed
+  thirdparty symbol — the v2.1.0 release .so had 318 thirdparty entries in
+  `.dynsym` (heif_*/Brotli*/Jxl*/aom_*, 329 with `nm -D --defined-only`);
+  now 0, with 1 GLOBAL defined symbol. Release .so is also ~1.5 MB smaller
+  (15.9 → 14.4 MB). `-Bsymbolic`, `--gc-sections` and the glibc 2.29 floor
+  machinery are unchanged; `scripts/check-linux-compat.sh` green on both
+  configs.
+- Both release and debug builds get the treatment (CI builds both). The
+  round-trip suites were re-run against the new binaries: 16/16 and 21/21.
+
 ## [2.1.0] - 2026-12-16
 
 ### Added — all the encoders

@@ -1,0 +1,8 @@
+; Module definition — exports ONLY the GDExtension entry point. The
+; presence of a .def file turns off lld's MinGW auto-export, which would
+; otherwise leak the whole packed thirdparty surface (heif_*/Brotli*/
+; Jxl*/aom_*) into the DLL. The entry symbol also carries
+; __declspec(dllexport) (GDE_EXPORT); the two dedup to one export.
+; No LIBRARY statement: the output name differs between release/debug.
+EXPORTS
+  extended_images_library_init

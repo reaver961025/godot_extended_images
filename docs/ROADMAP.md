@@ -23,8 +23,15 @@ High-level status only. Historical details: `docs/PLAN_LIMITACIONES_v2.md`,
   encode for JXL and AVIF. `ExtendedImageFormat` grows from 4 to 10 methods
   (`encode_avif_to_buffer`, `encode_animated_{jxl,avif}_to_buffer`, and the
   matching `save_*` helpers). glibc 2.29 floor kept with libaom in.
+- **v2.2.0** — minimal export surface: both binaries export only the
+  GDExtension entry point (Windows DLL 295 → 1; Linux .so dynamic table
+  318 thirdparty symbols → 0 via version script). Root cause on Windows:
+  libheif's PUBLIC `LIBHEIF_EXPORTS` baked `__declspec(dllexport)` into
+  the static objects; fixed with the upstream `LIBHEIF_STATIC_BUILD` knob
+  + `src/module.def` + `src/exports.map`. Release .so −1.5 MB. Suites
+  16/16 + 21/21 re-verified; glibc 2.29 floor intact.
 
-## Next (v2.2.0)
+## Next (v2.3.0)
 
 - [ ] HEIC encode — blocked on x265 (GPL/commercial dual-license;
       incompatible with this add-on's permissive-BSD dependency set unless
